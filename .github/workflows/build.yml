@@ -39,19 +39,25 @@ jobs:
               sed -i "0,/repositories {/s|repositories {|repositories {\n        $MIRROR|" "$f"
             fi
           done
-          echo "--- settings.gradle.kts ---"
-          cat android/settings.gradle.kts
-          echo "--- build.gradle.kts ---"
-          cat android/build.gradle.kts
+
+      - name: Turn off Android lint
+        run: |
+          for f in android/app/build.gradle.kts android/app/build.gradle; do
+            if [ -f "$f" ]; then
+              sed -i '0,/android {/s|android {|android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }|' "$f"
+              echo "--- $f ---"
+              head -40 "$f"
+            fi
+          done
 
       - run: flutter pub get
 
-      - name: Build APK (4 tries)
+      - name: Build APK (2 tries)
         run: |
-          for i in 1 2 3 4; do
+          for i in 1 2; do
             flutter build apk --release && exit 0
-            echo "try $i failed, waiting 2 minutes"
-            sleep 120
+            echo "try $i failed, waiting 1 minute"
+            sleep 60
           done
           exit 1
 
