@@ -20,30 +20,6 @@ jobs:
         with:
           channel: stable
 
-      - name: Use Google mirror for Gradle
-        run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/mirror.gradle <<'EOF'
-          beforeSettings { settings ->
-            settings.pluginManagement {
-              repositories {
-                maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
-                gradlePluginPortal()
-              }
-            }
-          }
-          allprojects {
-            buildscript {
-              repositories {
-                maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
-              }
-            }
-            repositories {
-              maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
-            }
-          }
-          EOF
-
       - name: Prepare Android project
         run: |
           cp pubspec.yaml /tmp/pubspec.yaml
@@ -54,6 +30,19 @@ jobs:
           cp /tmp/main.dart lib/main.dart
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
           sed -i 's|android:label="[^"]*"|android:label="राहगीर PDF क्रिएटर"|' android/app/src/main/AndroidManifest.xml
+
+      - name: Add Google Maven mirror
+        run: |
+          MIRROR='maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+          for f in android/settings.gradle.kts android/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i "0,/repositories {/s|repositories {|repositories {\n        $MIRROR|" "$f"
+            fi
+          done
+          echo "--- settings.gradle.kts ---"
+          cat android/settings.gradle.kts
+          echo "--- build.gradle.kts ---"
+          cat android/build.gradle.kts
 
       - run: flutter pub get
 
