@@ -20,6 +20,30 @@ jobs:
         with:
           channel: stable
 
+      - name: Use Google mirror for Gradle
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'EOF'
+          beforeSettings { settings ->
+            settings.pluginManagement {
+              repositories {
+                maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+                gradlePluginPortal()
+              }
+            }
+          }
+          allprojects {
+            buildscript {
+              repositories {
+                maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+              }
+            }
+            repositories {
+              maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+            }
+          }
+          EOF
+
       - name: Prepare Android project
         run: |
           cp pubspec.yaml /tmp/pubspec.yaml
@@ -33,12 +57,12 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Build APK (3 tries)
+      - name: Build APK (4 tries)
         run: |
-          for i in 1 2 3; do
+          for i in 1 2 3 4; do
             flutter build apk --release && exit 0
-            echo "try $i failed, waiting"
-            sleep 60
+            echo "try $i failed, waiting 2 minutes"
+            sleep 120
           done
           exit 1
 
