@@ -1,5 +1,5 @@
 name: rahgir_pdf_creator
-description: राहगीर PDF क्रिएटर - अखबार, किताब और पोस्टर के PDF बनाने वाली ऐप
+description: راہگیر پی ڈی ایف کری ایٹر
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -12,6 +12,7 @@ dependencies:
   pdf: ^3.11.1
   printing: ^5.13.1
   image_picker: ^1.1.2
+  google_fonts: ^6.2.1
 
 flutter:
   uses-material-design: true
