@@ -11,11 +11,25 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 // ---------------------------------------------------------------------------
-//  راہگیر پی ڈی ایف کری ایٹر
-//  اخبار (زندہ صفحہ، ٹیپ کر کے ایڈٹ) / کتاب / پوسٹر
+//  راہگیر پی ڈی ایف کری ایٹر  (ورژن 2)
+//  اخبار: کئی صفحے، 8 کالم، رنگین پیشانی، سیکشن پٹیاں، کالم نگار، اشتہار
+//  کتاب / پوسٹر
 // ---------------------------------------------------------------------------
 
 void main() => runApp(const RahgirApp());
+
+const Color kGreen = Color(0xFF1B5E20);
+const Color kDarkGreen = Color(0xFF0B3D1A);
+const Color kBg = Color(0xFFF4F7F2);
+
+const List<Color> kPalette = [
+  Colors.black,
+  Color(0xFFC62828),
+  Color(0xFF1B5E20),
+  Color(0xFF0D47A1),
+  Color(0xFF6A1B9A),
+  Color(0xFFEF6C00),
+];
 
 class RahgirApp extends StatelessWidget {
   const RahgirApp({super.key});
@@ -26,9 +40,15 @@ class RahgirApp extends StatelessWidget {
       title: 'راہگیر پی ڈی ایف کری ایٹر',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF1B5E20),
+        colorSchemeSeed: kGreen,
         useMaterial3: true,
+        scaffoldBackgroundColor: kBg,
         textTheme: GoogleFonts.notoNaskhArabicTextTheme(),
+        appBarTheme: const AppBarTheme(
+          centerTitle: true,
+          backgroundColor: kGreen,
+          foregroundColor: Colors.white,
+        ),
       ),
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,
@@ -40,12 +60,12 @@ class RahgirApp extends StatelessWidget {
 }
 
 // ===========================================================================
-//  عام چیزیں: سائز، فونٹ، مددگار
+//  عام چیزیں
 // ===========================================================================
 
 const double mm = PdfPageFormat.mm;
 const pw.TextDirection rtl = pw.TextDirection.rtl;
-const double kPageW = 1000.0; // اخبار کے صفحے کی چوڑائی (اسکرین پر)
+const double kPageW = 1000.0;
 
 final Map<String, PdfPageFormat> newspaperSizes = {
   'براڈ شیٹ (380×578 ملی میٹر)': PdfPageFormat(380 * mm, 578 * mm),
@@ -68,7 +88,6 @@ final Map<String, PdfPageFormat> posterSizes = {
   'A1 (594×841 ملی میٹر)': PdfPageFormat(594 * mm, 841 * mm),
 };
 
-/// نستعلیق انداز (اسکرین پر اخبار کے لیے)
 TextStyle nast(double size,
     {bool bold = false, Color color = Colors.black, double height = 1.9}) {
   return GoogleFonts.notoNastaliqUrdu(
@@ -110,6 +129,8 @@ Widget urduField(TextEditingController c, String label, {int lines = 1}) {
       textDirection: TextDirection.rtl,
       decoration: InputDecoration(
         labelText: label,
+        filled: true,
+        fillColor: Colors.white,
         border: const OutlineInputBorder(),
       ),
     ),
@@ -132,6 +153,8 @@ Widget editField(
       onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
+        filled: true,
+        fillColor: Colors.white,
         border: const OutlineInputBorder(),
         isDense: true,
       ),
@@ -153,6 +176,35 @@ Widget sliderRow(String label, double value, double min, double max,
         onChanged: onChanged,
       ),
     ],
+  );
+}
+
+Widget colorRow(String label, Color current, ValueChanged<Color> onPick) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      children: [
+        Text(label),
+        const SizedBox(width: 10),
+        for (final c in kPalette)
+          GestureDetector(
+            onTap: () => onPick(c),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: c,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  width: current == c ? 3 : 1,
+                  color: current == c ? Colors.blue : Colors.grey,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
@@ -189,6 +241,8 @@ class SizeDropdown extends StatelessWidget {
         value: value,
         decoration: const InputDecoration(
           labelText: 'سائز',
+          filled: true,
+          fillColor: Colors.white,
           border: OutlineInputBorder(),
         ),
         items: [
@@ -204,7 +258,7 @@ class SizeDropdown extends StatelessWidget {
 }
 
 // ===========================================================================
-//  کتاب اور پوسٹر کے PDF (pdf پیکیج سے)
+//  PDF بنانا: اخبار (تصویروں سے)، کتاب، پوسٹر
 // ===========================================================================
 
 Future<pw.ThemeData> _theme() async {
@@ -213,25 +267,25 @@ Future<pw.ThemeData> _theme() async {
   return pw.ThemeData.withFont(base: base, bold: bold);
 }
 
-Future<Uint8List> pngToPdf(Uint8List png, PdfPageFormat fmt) async {
+Future<Uint8List> pngsToPdf(List<Uint8List> pngs, PdfPageFormat fmt) async {
   final doc = pw.Document();
-  final image = pw.MemoryImage(png);
-  doc.addPage(
-    pw.Page(
-      pageFormat: fmt,
-      margin: pw.EdgeInsets.zero,
-      build: (ctx) => pw.Image(
-        image,
-        width: fmt.width,
-        height: fmt.height,
-        fit: pw.BoxFit.fill,
+  for (final png in pngs) {
+    final image = pw.MemoryImage(png);
+    doc.addPage(
+      pw.Page(
+        pageFormat: fmt,
+        margin: pw.EdgeInsets.zero,
+        build: (ctx) => pw.Image(
+          image,
+          width: fmt.width,
+          height: fmt.height,
+          fit: pw.BoxFit.fill,
+        ),
       ),
-    ),
-  );
+    );
+  }
   return doc.save();
 }
-
-// ----------------------------- کتاب ---------------------------------------
 
 class BookData {
   BookData({
@@ -355,8 +409,6 @@ Future<Uint8List> buildBook(BookData d) async {
   );
   return doc.save();
 }
-
-// ----------------------------- پوسٹر -------------------------------------
 
 class PosterTemplate {
   PosterTemplate(this.name, String bg, String fg, String accent)
@@ -482,7 +534,7 @@ Future<Uint8List> buildPoster(PosterData d) async {
 }
 
 // ===========================================================================
-//  اخبار کا ماڈل (صفحہ = پیشانی + پٹیاں، پٹی = حصے)
+//  اخبار کا ماڈل: اخبار -> صفحے -> پٹیاں -> حصے
 // ===========================================================================
 
 class Mast {
@@ -494,9 +546,11 @@ class Mast {
     this.price = 'قیمت 20 روپے',
     this.editor = 'چیف ایڈیٹر: ',
     this.city = 'لاہور',
+    this.color = kGreen,
   });
 
   String name, tagline, date, issue, price, editor, city;
+  Color color;
 }
 
 class Block {
@@ -505,6 +559,7 @@ class Block {
     this.subhead = '',
     this.body = '',
     this.caption = '',
+    this.byline = '',
     this.span = 2,
     this.bodyCols = 2,
     this.headSize = 28,
@@ -513,14 +568,38 @@ class Block {
     this.boxed = false,
     this.center = false,
     this.photo = false,
+    this.fill = false,
+    this.color = Colors.black,
     this.image,
+    this.authorImage,
   });
 
-  String headline, subhead, body, caption;
+  String headline, subhead, body, caption, byline;
   int span, bodyCols;
   double headSize, bodySize;
-  bool dark, boxed, center, photo;
-  Uint8List? image;
+  bool dark, boxed, center, photo, fill;
+  Color color;
+  Uint8List? image, authorImage;
+
+  Block copy() => Block(
+        headline: headline,
+        subhead: subhead,
+        body: body,
+        caption: caption,
+        byline: byline,
+        span: span,
+        bodyCols: bodyCols,
+        headSize: headSize,
+        bodySize: bodySize,
+        dark: dark,
+        boxed: boxed,
+        center: center,
+        photo: photo,
+        fill: fill,
+        color: color,
+        image: image,
+        authorImage: authorImage,
+      );
 }
 
 class Band {
@@ -528,13 +607,29 @@ class Band {
 
   int flex;
   List<Block> blocks;
+
+  Band copy() => Band(flex: flex, blocks: blocks.map((b) => b.copy()).toList());
+}
+
+class NPage {
+  NPage({this.section = '', this.showMast = true, required this.rows});
+
+  String section;
+  bool showMast;
+  List<Band> rows;
+
+  NPage copy() => NPage(
+        section: section,
+        showMast: showMast,
+        rows: rows.map((r) => r.copy()).toList(),
+      );
 }
 
 class Paper {
-  Paper({required this.m, required this.rows, this.cols = 6});
+  Paper({required this.m, required this.pages, this.cols = 8});
 
   Mast m;
-  List<Band> rows;
+  List<NPage> pages;
   int cols;
 }
 
@@ -546,9 +641,10 @@ String filler(int n) => List.filled(n, kFiller).join(' ');
 Block newStory(
   int span, {
   String head = 'خبر کی سرخی یہاں لکھیں',
-  double hs = 28,
+  double hs = 26,
   int cols = 2,
   bool photo = false,
+  bool dark = false,
   int n = 3,
 }) {
   return Block(
@@ -558,12 +654,29 @@ Block newStory(
     bodyCols: cols,
     headSize: hs,
     photo: photo,
+    dark: dark,
     caption: photo ? 'تصویر کا عنوان' : '',
   );
 }
 
 Block newPhoto(int span) {
   return Block(span: span, photo: true, caption: 'تصویر کا عنوان', bodyCols: 1);
+}
+
+Block newFull(int span) {
+  return Block(span: span, photo: true, fill: true, bodyCols: 1);
+}
+
+Block newSection(int span, String title, Color color) {
+  return Block(
+    headline: title,
+    span: span,
+    dark: true,
+    color: color,
+    center: true,
+    headSize: 26,
+    bodyCols: 1,
+  );
 }
 
 Block newAd(int span) {
@@ -578,61 +691,112 @@ Block newAd(int span) {
   );
 }
 
+Block newAuthor(int span) {
+  return Block(
+    headline: 'کالم کا عنوان',
+    byline: 'کالم نگار کا نام',
+    body: filler(3),
+    span: span,
+    bodyCols: 1,
+    headSize: 20,
+    bodySize: 12,
+    dark: true,
+    color: Colors.black,
+  );
+}
+
 const List<String> templateNames = [
-  'پہلا صفحہ (نمونہ)',
-  'اندرونی صفحہ (نمونہ)',
+  'پہلا صفحہ',
+  'اندرونی خبروں کا صفحہ',
+  'کالم / ادارتی صفحہ',
+  'پورے صفحے کا اشتہار',
   'خالی صفحہ',
 ];
 
-Paper makeTemplate(int i) {
+NPage makePage(int t, Color accent) {
+  switch (t) {
+    case 0:
+      return NPage(rows: [
+        Band(flex: 4, blocks: [
+          newStory(5,
+              head: 'سب سے اہم خبر کی بڑی سرخی',
+              hs: 46,
+              cols: 3,
+              photo: true,
+              n: 4),
+          newStory(3, head: 'دوسری اہم خبر', hs: 26, cols: 2, n: 4),
+        ]),
+        Band(flex: 3, blocks: [
+          newStory(2, head: 'تیسری خبر', hs: 22, cols: 1, photo: true),
+          newStory(2, head: 'چوتھی خبر', hs: 22, cols: 1),
+          newStory(2, head: 'پانچویں خبر', hs: 22, cols: 1, photo: true),
+          newStory(2, head: 'چھٹی خبر', hs: 22, cols: 1),
+        ]),
+        Band(flex: 3, blocks: [
+          newPhoto(2),
+          newStory(4,
+              head: 'نمایاں خبر کی سرخی', hs: 34, cols: 3, dark: true),
+          newStory(2, head: 'ساتویں خبر', hs: 22, cols: 1),
+        ]),
+        Band(flex: 2, blocks: [
+          newAd(2),
+          newStory(2, head: 'آٹھویں خبر', hs: 22, cols: 1, n: 2),
+          newStory(2, head: 'نویں خبر', hs: 22, cols: 1, n: 2),
+          newStory(2, head: 'دسویں خبر', hs: 22, cols: 1, n: 2),
+        ]),
+      ]);
+    case 1:
+      return NPage(section: 'ملکی خبریں', rows: [
+        Band(flex: 1, blocks: [newSection(8, 'ملکی خبریں', accent)]),
+        Band(flex: 3, blocks: [
+          newStory(4, head: 'پہلی خبر کی سرخی', hs: 30, cols: 2, photo: true),
+          newStory(2, head: 'دوسری خبر', hs: 22, cols: 1),
+          newStory(2, head: 'تیسری خبر', hs: 22, cols: 1, photo: true),
+        ]),
+        Band(flex: 3, blocks: [
+          newStory(2, head: 'چوتھی خبر', hs: 22, cols: 1, photo: true),
+          newStory(2, head: 'پانچویں خبر', hs: 22, cols: 1),
+          newStory(2, head: 'چھٹی خبر', hs: 22, cols: 1, photo: true),
+          newStory(2, head: 'ساتویں خبر', hs: 22, cols: 1),
+        ]),
+        Band(flex: 3, blocks: [
+          newStory(6, head: 'نمایاں خبر کی سرخی', hs: 34, cols: 4, dark: true),
+          newAd(2),
+        ]),
+      ]);
+    case 2:
+      return NPage(section: 'ادارتی صفحہ', rows: [
+        Band(flex: 1, blocks: [newSection(8, 'ادارتی صفحہ', accent)]),
+        Band(flex: 4, blocks: [
+          newAuthor(2),
+          newAuthor(2),
+          newAuthor(2),
+          newAuthor(2),
+        ]),
+        Band(flex: 1, blocks: [newSection(8, 'مزید کالم', accent)]),
+        Band(flex: 4, blocks: [
+          newAuthor(2),
+          newAuthor(2),
+          newAuthor(2),
+          newAuthor(2),
+        ]),
+      ]);
+    case 3:
+      return NPage(section: 'اشتہار', showMast: false, rows: [
+        Band(flex: 10, blocks: [newFull(8)]),
+      ]);
+    default:
+      return NPage(rows: [
+        Band(flex: 3, blocks: [
+          newStory(8, head: 'سرخی یہاں لکھیں', hs: 40, cols: 4),
+        ]),
+      ]);
+  }
+}
+
+Paper makePaper() {
   final m = Mast(date: _today());
-  if (i == 0) {
-    return Paper(m: m, rows: [
-      Band(flex: 4, blocks: [
-        newStory(4,
-            head: 'سب سے اہم خبر کی بڑی سرخی',
-            hs: 46,
-            cols: 3,
-            photo: true,
-            n: 4),
-        newStory(2, head: 'دوسری اہم خبر', hs: 28, cols: 2, n: 4),
-      ]),
-      Band(flex: 3, blocks: [
-        newStory(2, head: 'تیسری خبر کی سرخی', hs: 24, photo: true),
-        newStory(2, head: 'چوتھی خبر کی سرخی', hs: 24),
-        newStory(2, head: 'پانچویں خبر کی سرخی', hs: 24),
-      ]),
-      Band(flex: 3, blocks: [
-        newPhoto(2),
-        newStory(4, head: 'چھٹی خبر کی نمایاں سرخی', hs: 36, cols: 3),
-      ]),
-      Band(flex: 2, blocks: [
-        newAd(2),
-        newStory(2, head: 'ساتویں خبر', hs: 22, cols: 2, n: 2),
-        newStory(2, head: 'آٹھویں خبر', hs: 22, cols: 2, n: 2),
-      ]),
-    ]);
-  }
-  if (i == 1) {
-    return Paper(m: m, rows: [
-      Band(flex: 3, blocks: [
-        newStory(3, head: 'پہلی خبر کی سرخی', hs: 30, cols: 2, photo: true),
-        newStory(3, head: 'دوسری خبر کی سرخی', hs: 30, cols: 2),
-      ]),
-      Band(flex: 3, blocks: [
-        newStory(2, head: 'تیسری خبر', hs: 24),
-        newStory(2, head: 'چوتھی خبر', hs: 24, photo: true),
-        newStory(2, head: 'پانچویں خبر', hs: 24),
-      ]),
-      Band(flex: 3, blocks: [
-        newStory(4, head: 'نمایاں خبر کی سرخی', hs: 34, cols: 3),
-        newAd(2),
-      ]),
-    ]);
-  }
-  return Paper(m: m, rows: [
-    Band(flex: 3, blocks: [newStory(6, head: 'سرخی یہاں لکھیں', hs: 40, cols: 4)]),
-  ]);
+  return Paper(m: m, pages: [makePage(0, m.color)]);
 }
 
 // ===========================================================================
@@ -643,6 +807,7 @@ class PaperView extends StatelessWidget {
   const PaperView({
     super.key,
     required this.paper,
+    required this.pageIndex,
     required this.ratio,
     required this.selBand,
     required this.selBlock,
@@ -654,6 +819,7 @@ class PaperView extends StatelessWidget {
   });
 
   final Paper paper;
+  final int pageIndex;
   final double ratio;
   final int? selBand;
   final int? selBlock;
@@ -665,9 +831,10 @@ class PaperView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pg = paper.pages[pageIndex];
     final bands = <Widget>[];
-    for (var b = 0; b < paper.rows.length; b++) {
-      final band = paper.rows[b];
+    for (var b = 0; b < pg.rows.length; b++) {
+      final band = pg.rows[b];
       final blocks = <Widget>[];
       for (var i = 0; i < band.blocks.length; i++) {
         final blk = band.blocks[i];
@@ -693,7 +860,7 @@ class PaperView extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.all(5),
+                      padding: EdgeInsets.all(blk.fill ? 0 : 5),
                       child: _content(blk),
                     ),
                     if (sel)
@@ -736,11 +903,55 @@ class PaperView extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Column(
             children: [
-              _masthead(),
+              pg.showMast ? _masthead() : _strip(pg),
               const SizedBox(height: 4),
               ...bands,
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _strip(NPage pg) {
+    final m = paper.m;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onMast,
+      child: Container(
+        height: 42,
+        decoration: const BoxDecoration(
+          border: Border(
+            top: BorderSide(width: 3),
+            bottom: BorderSide(width: 1.5),
+          ),
+        ),
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                '${pageIndex + 1}',
+                style: nast(20, bold: true, height: 1.4),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: Container(
+                  color: m.color,
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: Text(
+                    pg.section.isEmpty ? m.name : pg.section,
+                    style: nast(20, bold: true, color: Colors.white, height: 1.6),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(m.date, style: nast(13, height: 1.4)),
+            ),
+          ],
         ),
       ),
     );
@@ -754,7 +965,7 @@ class PaperView extends StatelessWidget {
       onTap: onMast,
       child: Container(
         decoration: BoxDecoration(
-          color: selected ? const Color(0x331565C0) : null,
+          color: selected ? const Color(0x221565C0) : null,
           border: const Border(
             top: BorderSide(width: 3),
             bottom: BorderSide(width: 3),
@@ -776,35 +987,40 @@ class PaperView extends StatelessWidget {
                 ),
               ),
             SizedBox(
-              height: 140,
+              height: 150,
               child: Row(
                 children: [
                   Expanded(
                     flex: 3,
-                    child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              m.name,
-                              style: nast(72, bold: true, height: 1.5),
-                            ),
-                            if (m.city.isNotEmpty)
+                    child: Container(
+                      margin: const EdgeInsets.all(5),
+                      color: m.color,
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               Text(
-                                m.city,
-                                style: nast(18, bold: true, height: 1.5),
+                                m.name,
+                                style: nast(72,
+                                    bold: true,
+                                    color: Colors.white,
+                                    height: 1.5),
                               ),
-                          ],
+                              if (m.city.isNotEmpty)
+                                Text(
+                                  m.city,
+                                  style: nast(18,
+                                      bold: true,
+                                      color: Colors.white,
+                                      height: 1.5),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const VerticalDivider(
-                    width: 12,
-                    thickness: 0.8,
-                    color: Colors.black,
                   ),
                   Expanded(
                     flex: 2,
@@ -814,7 +1030,8 @@ class PaperView extends StatelessWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(m.date, style: nast(14, bold: true, height: 1.7)),
+                            Text(m.date,
+                                style: nast(14, bold: true, height: 1.7)),
                             Text(m.issue, style: nast(14, height: 1.7)),
                             Text(m.price, style: nast(14, height: 1.7)),
                             Text(m.editor, style: nast(14, height: 1.7)),
@@ -832,13 +1049,34 @@ class PaperView extends StatelessWidget {
     );
   }
 
+  Widget _fillImage(Block b) {
+    if (b.image != null) {
+      return Image.memory(
+        b.image!,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        cacheWidth: 2000,
+      );
+    }
+    if (export) return const SizedBox.shrink();
+    return Container(
+      color: const Color(0xFFE0E0E0),
+      child: const Center(
+        child: Icon(Icons.add_photo_alternate, size: 80, color: Colors.black38),
+      ),
+    );
+  }
+
   Widget _content(Block b) {
+    if (b.fill) return _fillImage(b);
+
     final kids = <Widget>[];
     if (b.headline.isNotEmpty) {
       kids.add(
         Container(
           width: double.infinity,
-          color: b.dark ? Colors.black : null,
+          color: b.dark ? b.color : null,
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(
             b.headline,
@@ -861,6 +1099,34 @@ class PaperView extends StatelessWidget {
             b.subhead,
             textAlign: b.center ? TextAlign.center : TextAlign.start,
             style: nast(b.bodySize + 3, bold: true, height: 1.7),
+          ),
+        ),
+      );
+    }
+    if (b.byline.isNotEmpty || b.authorImage != null) {
+      kids.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+          child: Row(
+            children: [
+              if (b.authorImage != null)
+                ClipOval(
+                  child: Image.memory(
+                    b.authorImage!,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
+                    cacheWidth: 220,
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  b.byline,
+                  style: nast(15, bold: true, height: 1.6),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -1005,6 +1271,10 @@ class _MastEditorState extends State<MastEditor> {
             TextButton(onPressed: widget.onClose, child: const Text('بند کریں')),
           ],
         ),
+        colorRow('پیشانی کا رنگ', m.color, (c) {
+          setState(() => m.color = c);
+          widget.onChanged();
+        }),
         editField(name, 'اخبار کا نام', (v) {
           m.name = v;
           widget.onChanged();
@@ -1079,6 +1349,8 @@ class _BlockEditorState extends State<BlockEditor> {
       TextEditingController(text: widget.block.body);
   late final TextEditingController cap =
       TextEditingController(text: widget.block.caption);
+  late final TextEditingController by =
+      TextEditingController(text: widget.block.byline);
 
   void touch() {
     widget.onChanged();
@@ -1102,80 +1374,132 @@ class _BlockEditorState extends State<BlockEditor> {
             TextButton(onPressed: widget.onClose, child: const Text('بند کریں')),
           ],
         ),
-        editField(head, 'سرخی', (v) {
-          b.headline = v;
-          widget.onChanged();
-        }),
-        editField(sub, 'ذیلی سرخی', (v) {
-          b.subhead = v;
-          widget.onChanged();
-        }),
-        editField(body, 'خبر کا متن', (v) {
-          b.body = v;
-          widget.onChanged();
-        }, lines: 6),
-        sliderRow('سرخی کا سائز', b.headSize, 14, 100, (v) {
-          b.headSize = v;
-          touch();
-        }),
-        sliderRow('متن کا سائز', b.bodySize, 9, 26, (v) {
-          b.bodySize = v;
-          touch();
-        }),
-        sliderRow('متن کے کالم', b.bodyCols.toDouble(), 1, 4, (v) {
-          b.bodyCols = v.round();
-          touch();
-        }),
+        if (!b.fill) ...[
+          editField(head, 'سرخی', (v) {
+            b.headline = v;
+            widget.onChanged();
+          }),
+          editField(sub, 'ذیلی سرخی', (v) {
+            b.subhead = v;
+            widget.onChanged();
+          }),
+          editField(by, 'کالم نگار / رپورٹر کا نام', (v) {
+            b.byline = v;
+            widget.onChanged();
+          }),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final bytes = await pickImage();
+                    if (bytes != null) {
+                      b.authorImage = bytes;
+                      touch();
+                    }
+                  },
+                  icon: const Icon(Icons.person),
+                  label: Text(
+                      b.authorImage == null ? 'نام نگار کی تصویر' : 'تصویر بدلیں'),
+                ),
+              ),
+              if (b.authorImage != null)
+                IconButton(
+                  onPressed: () {
+                    b.authorImage = null;
+                    touch();
+                  },
+                  icon: const Icon(Icons.delete_outline),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          editField(body, 'خبر کا متن', (v) {
+            b.body = v;
+            widget.onChanged();
+          }, lines: 6),
+          sliderRow('سرخی کا سائز', b.headSize, 14, 100, (v) {
+            b.headSize = v;
+            touch();
+          }),
+          sliderRow('متن کا سائز', b.bodySize, 9, 26, (v) {
+            b.bodySize = v;
+            touch();
+          }),
+          sliderRow('متن کے کالم', b.bodyCols.toDouble(), 1, 5, (v) {
+            b.bodyCols = v.round();
+            touch();
+          }),
+        ],
         sliderRow('چوڑائی (صفحے کے کالم)', b.span.toDouble(), 1,
             widget.cols.toDouble(), (v) {
           b.span = v.round();
           touch();
         }),
-        sliderRow('پٹی کی اونچائی', widget.band.flex.toDouble(), 1, 10, (v) {
+        sliderRow('پٹی کی اونچائی', widget.band.flex.toDouble(), 1, 12, (v) {
           widget.band.flex = v.round();
           touch();
         }),
-        SwitchListTile(
-          dense: true,
-          title: const Text('سرخی سیاہ پٹی میں'),
-          value: b.dark,
-          onChanged: (v) {
-            b.dark = v;
-            touch();
-          },
-        ),
-        SwitchListTile(
-          dense: true,
-          title: const Text('چوکور خانہ (بارڈر)'),
-          value: b.boxed,
-          onChanged: (v) {
-            b.boxed = v;
-            touch();
-          },
-        ),
-        SwitchListTile(
-          dense: true,
-          title: const Text('درمیان میں لکھیں'),
-          value: b.center,
-          onChanged: (v) {
-            b.center = v;
-            touch();
-          },
-        ),
+        if (!b.fill) ...[
+          SwitchListTile(
+            dense: true,
+            title: const Text('سرخی رنگین پٹی میں'),
+            value: b.dark,
+            onChanged: (v) {
+              b.dark = v;
+              touch();
+            },
+          ),
+          if (b.dark)
+            colorRow('پٹی کا رنگ', b.color, (c) {
+              b.color = c;
+              touch();
+            }),
+          SwitchListTile(
+            dense: true,
+            title: const Text('چوکور خانہ (بارڈر)'),
+            value: b.boxed,
+            onChanged: (v) {
+              b.boxed = v;
+              touch();
+            },
+          ),
+          SwitchListTile(
+            dense: true,
+            title: const Text('درمیان میں لکھیں'),
+            value: b.center,
+            onChanged: (v) {
+              b.center = v;
+              touch();
+            },
+          ),
+        ],
         SwitchListTile(
           dense: true,
           title: const Text('تصویر کی جگہ'),
           value: b.photo,
           onChanged: (v) {
             b.photo = v;
+            if (!v) b.fill = false;
+            touch();
+          },
+        ),
+        SwitchListTile(
+          dense: true,
+          title: const Text('تصویر پورے خانے میں (اشتہار)'),
+          value: b.fill,
+          onChanged: (v) {
+            b.fill = v;
+            if (v) b.photo = true;
             touch();
           },
         ),
         if (b.photo) ...[
-          editField(cap, 'تصویر کا عنوان', (v) {
-            b.caption = v;
-            widget.onChanged();
-          }),
+          if (!b.fill)
+            editField(cap, 'تصویر کا عنوان', (v) {
+              b.caption = v;
+              widget.onChanged();
+            }),
           Row(
             children: [
               Expanded(
@@ -1224,7 +1548,7 @@ class _BlockEditorState extends State<BlockEditor> {
               child: const Text('اسی پٹی میں تصویر'),
             ),
             OutlinedButton(
-              onPressed: () => widget.onAddBand(newStory(6)),
+              onPressed: () => widget.onAddBand(newStory(8, cols: 4)),
               child: const Text('نیچے نئی پٹی'),
             ),
             OutlinedButton(
@@ -1260,36 +1584,149 @@ class _BlockEditorState extends State<BlockEditor> {
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    Widget btn(IconData icon, String label, Widget page) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: SizedBox(
-            width: double.infinity,
-            height: 90,
-            child: FilledButton.icon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => page),
-              ),
-              icon: Icon(icon, size: 36),
-              label: Text(label, style: const TextStyle(fontSize: 24)),
+  Widget _card(
+    BuildContext context,
+    IconData icon,
+    Color color,
+    String title,
+    String sub,
+    Widget page,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+      child: Material(
+        color: Colors.white,
+        elevation: 3,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => page),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 38),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        sub,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_left, size: 30, color: Colors.black38),
+              ],
             ),
           ),
-        );
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('راہگیر پی ڈی ایف کری ایٹر')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            btn(Icons.newspaper, 'اخبار بنائیں', const NewspaperScreen()),
-            btn(Icons.menu_book, 'کتاب بنائیں', const BookScreen()),
-            btn(Icons.campaign, 'پوسٹر / اشتہار', const PosterScreen()),
-          ],
         ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [kDarkGreen, kGreen],
+              ),
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(36),
+                bottomRight: Radius.circular(36),
+              ),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  const SizedBox(height: 12),
+                  const Icon(Icons.picture_as_pdf, color: Colors.white, size: 56),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'راہگیر پی ڈی ایف کری ایٹر',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'اخبار، کتاب اور اشتہار اپنے ہاتھ سے بنائیں',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.85),
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Expanded(
+            child: ListView(
+              children: [
+                _card(
+                  context,
+                  Icons.newspaper,
+                  kGreen,
+                  'اخبار بنائیں',
+                  'کئی صفحے، 8 کالم، رنگین پیشانی، کالم نگار، اشتہار',
+                  const NewspaperScreen(),
+                ),
+                _card(
+                  context,
+                  Icons.menu_book,
+                  const Color(0xFF0D47A1),
+                  'کتاب بنائیں',
+                  'سرورق، باب، صفحہ نمبر، بارڈر',
+                  const BookScreen(),
+                ),
+                _card(
+                  context,
+                  Icons.campaign,
+                  const Color(0xFFC62828),
+                  'پوسٹر / اشتہار',
+                  'رنگین نمونے، تصویر، فون نمبر کی پٹی',
+                  const PosterScreen(),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1331,18 +1768,24 @@ class NewspaperScreen extends StatefulWidget {
 
 class _NewspaperScreenState extends State<NewspaperScreen> {
   String sizeKey = newspaperSizes.keys.first;
-  Paper paper = makeTemplate(0);
+  Paper paper = makePaper();
+  int cur = 0;
   int? selBand;
   int? selBlock;
   bool selMast = false;
   bool exporting = false;
   bool fitted = false;
+  double viewW = 360;
   final GlobalKey pageKey = GlobalKey();
   final TransformationController tc = TransformationController();
+  final TextEditingController sectionCtl = TextEditingController();
+
+  NPage get pg => paper.pages[cur];
 
   @override
   void dispose() {
     tc.dispose();
+    sectionCtl.dispose();
     super.dispose();
   }
 
@@ -1366,8 +1809,23 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
         selMast = true;
       });
 
+  void _fit() {
+    final s = viewW / kPageW;
+    tc.value = Matrix4.diagonal3Values(s, s, 1);
+  }
+
+  void _goPage(int i) {
+    setState(() {
+      cur = i;
+      selBand = null;
+      selBlock = null;
+      selMast = false;
+      sectionCtl.text = pg.section;
+    });
+  }
+
   void _moveBlock(int d) {
-    final row = paper.rows[selBand!].blocks;
+    final row = pg.rows[selBand!].blocks;
     final i = selBlock!;
     final j = i + d;
     if (j < 0 || j >= row.length) return;
@@ -1380,34 +1838,34 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
   void _moveBand(int d) {
     final i = selBand!;
     final j = i + d;
-    if (j < 0 || j >= paper.rows.length) return;
-    final t = paper.rows[i];
-    paper.rows[i] = paper.rows[j];
-    paper.rows[j] = t;
+    if (j < 0 || j >= pg.rows.length) return;
+    final t = pg.rows[i];
+    pg.rows[i] = pg.rows[j];
+    pg.rows[j] = t;
     setState(() => selBand = j);
   }
 
   void _deleteBlock() {
-    final band = paper.rows[selBand!];
+    final band = pg.rows[selBand!];
     band.blocks.removeAt(selBlock!);
-    if (band.blocks.isEmpty) paper.rows.removeAt(selBand!);
+    if (band.blocks.isEmpty) pg.rows.removeAt(selBand!);
     _deselect();
   }
 
   void _deleteBand() {
-    paper.rows.removeAt(selBand!);
+    pg.rows.removeAt(selBand!);
     _deselect();
   }
 
   void _addHere(Block nb) {
-    final band = paper.rows[selBand!];
+    final band = pg.rows[selBand!];
     band.blocks.add(nb);
     setState(() => selBlock = band.blocks.length - 1);
   }
 
-  void _addBandAfter(Block nb) {
-    final at = selBand == null ? paper.rows.length : selBand! + 1;
-    paper.rows.insert(at, Band(flex: 3, blocks: [nb]));
+  void _addBandAfter(Block nb, [int flex = 3]) {
+    final at = selBand == null ? pg.rows.length : selBand! + 1;
+    pg.rows.insert(at, Band(flex: flex, blocks: [nb]));
     setState(() {
       selBand = at;
       selBlock = 0;
@@ -1415,41 +1873,62 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
     });
   }
 
-  void _pickTemplate() {
+  void _dupPage() {
+    paper.pages.insert(cur + 1, pg.copy());
+    _goPage(cur + 1);
+  }
+
+  void _delPage() {
+    if (paper.pages.length < 2) return;
+    paper.pages.removeAt(cur);
+    _goPage(cur >= paper.pages.length ? paper.pages.length - 1 : cur);
+  }
+
+  void _pickTemplate(bool newPage) {
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: Text(
-                'نمونہ منتخب کریں (موجودہ صفحہ مٹ جائے گا)',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  newPage
+                      ? 'نئے صفحے کا نمونہ منتخب کریں'
+                      : 'اس صفحے کا نمونہ منتخب کریں (صفحہ مٹ جائے گا)',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ),
-            for (var i = 0; i < templateNames.length; i++)
-              ListTile(
-                leading: const Icon(Icons.newspaper),
-                title: Text(templateNames[i]),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() {
-                    paper = makeTemplate(i);
-                    selBand = null;
-                    selBlock = null;
-                    selMast = false;
-                  });
-                },
-              ),
-          ],
+              for (var i = 0; i < templateNames.length; i++)
+                ListTile(
+                  leading: const Icon(Icons.newspaper, color: kGreen),
+                  title: Text(templateNames[i]),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    final np = makePage(i, paper.m.color);
+                    if (newPage) {
+                      paper.pages.insert(cur + 1, np);
+                      _goPage(cur + 1);
+                    } else {
+                      paper.pages[cur] = np;
+                      _goPage(cur);
+                    }
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Future<void> _export() async {
+    final keep = cur;
     setState(() {
       selBand = null;
       selBlock = null;
@@ -1457,42 +1936,49 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
       exporting = true;
     });
     await GoogleFonts.pendingFonts();
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    await WidgetsBinding.instance.endOfFrame;
 
-    Uint8List? png;
+    final pngs = <Uint8List>[];
     try {
-      final boundary =
-          pageKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      final ui.Image img = await boundary.toImage(pixelRatio: 2.0);
-      final ByteData? bd = await img.toByteData(format: ui.ImageByteFormat.png);
-      png = bd?.buffer.asUint8List();
+      for (var i = 0; i < paper.pages.length; i++) {
+        setState(() => cur = i);
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+        await WidgetsBinding.instance.endOfFrame;
+        final boundary = pageKey.currentContext!.findRenderObject()
+            as RenderRepaintBoundary;
+        final ui.Image img = await boundary.toImage(pixelRatio: 1.6);
+        final ByteData? bd =
+            await img.toByteData(format: ui.ImageByteFormat.png);
+        if (bd == null) throw Exception('png');
+        pngs.add(bd.buffer.asUint8List());
+      }
     } catch (_) {
-      png = null;
+      pngs.clear();
     }
     if (!mounted) return;
-    setState(() => exporting = false);
+    setState(() {
+      exporting = false;
+      cur = keep;
+    });
 
-    if (png == null) {
+    if (pngs.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('صفحہ تیار نہیں ہو سکا، دوبارہ کوشش کریں')),
+        const SnackBar(content: Text('صفحے تیار نہیں ہو سکے، دوبارہ کوشش کریں')),
       );
       return;
     }
-    final bytes = png;
     final fmt = newspaperSizes[sizeKey]!;
-    openPreview(context, 'akhbar.pdf', () => pngToPdf(bytes, fmt));
+    openPreview(context, 'akhbar.pdf', () => pngsToPdf(pngs, fmt));
   }
 
   Widget _pagePanel() {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        const Text(
-          'اخبار کے صفحے کی ترتیب',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        Text(
+          'صفحہ ${cur + 1} / ${paper.pages.length}',
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         const Text(
           'کسی خبر، تصویر یا اخبار کے نام پر ٹیپ کریں تاکہ اسے بدل سکیں۔ دو انگلیوں سے صفحہ بڑا چھوٹا کریں۔',
         ),
@@ -1502,31 +1988,84 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
           value: sizeKey,
           onChanged: (v) => setState(() => sizeKey = v),
         ),
+        editField(sectionCtl, 'اس صفحے کا نام (سیکشن)', (v) {
+          pg.section = v;
+          _refresh();
+        }),
+        SwitchListTile(
+          dense: true,
+          title: const Text('اس صفحے پر اخبار کی پوری پیشانی'),
+          value: pg.showMast,
+          onChanged: (v) {
+            pg.showMast = v;
+            _refresh();
+          },
+        ),
         OutlinedButton.icon(
           onPressed: _selectMast,
           icon: const Icon(Icons.title),
-          label: const Text('اخبار کا نام اور پیشانی بدلیں'),
+          label: const Text('اخبار کا نام، رنگ اور پیشانی بدلیں'),
         ),
         const SizedBox(height: 12),
         const Text('نئی پٹی شامل کریں:'),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
+          runSpacing: 4,
           children: [
             ActionChip(
               label: const Text('خبر'),
-              onPressed: () => _addBandAfter(newStory(6, cols: 4)),
+              onPressed: () => _addBandAfter(newStory(8, cols: 4)),
             ),
             ActionChip(
               label: const Text('تصویر'),
-              onPressed: () => _addBandAfter(newPhoto(6)),
+              onPressed: () => _addBandAfter(newPhoto(8)),
+            ),
+            ActionChip(
+              label: const Text('سیکشن پٹی'),
+              onPressed: () => _addBandAfter(
+                newSection(8, 'سیکشن کا نام', paper.m.color),
+                1,
+              ),
+            ),
+            ActionChip(
+              label: const Text('کالم نگار'),
+              onPressed: () => _addBandAfter(newAuthor(2)),
             ),
             ActionChip(
               label: const Text('اشتہار'),
-              onPressed: () => _addBandAfter(newAd(6)),
+              onPressed: () => _addBandAfter(newAd(8)),
+            ),
+            ActionChip(
+              label: const Text('پورا اشتہاری خانہ'),
+              onPressed: () => _addBandAfter(newFull(8), 6),
             ),
           ],
         ),
+        const SizedBox(height: 14),
+        const Text('صفحات:'),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            OutlinedButton(
+              onPressed: () => _pickTemplate(false),
+              child: const Text('اس صفحے کا نمونہ بدلیں'),
+            ),
+            OutlinedButton(
+              onPressed: _dupPage,
+              child: const Text('صفحے کی نقل'),
+            ),
+            if (paper.pages.length > 1)
+              TextButton(
+                onPressed: _delPage,
+                child: const Text('یہ صفحہ حذف',
+                    style: TextStyle(color: Colors.red)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 20),
       ],
     );
   }
@@ -1544,12 +2083,13 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
     final si = selBlock;
     if (sb != null &&
         si != null &&
-        sb < paper.rows.length &&
-        si < paper.rows[sb].blocks.length) {
-      final band = paper.rows[sb];
+        sb < pg.rows.length &&
+        si < pg.rows[sb].blocks.length) {
+      final band = pg.rows[sb];
+      final blk = band.blocks[si];
       return BlockEditor(
-        key: ValueKey('b$sb-$si-${paper.hashCode}'),
-        block: band.blocks[si],
+        key: ValueKey('b$cur-${identityHashCode(blk)}'),
+        block: blk,
         band: band,
         cols: paper.cols,
         onChanged: _refresh,
@@ -1559,7 +2099,7 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
         onAddHere: _addHere,
         onBandMove: _moveBand,
         onBandDelete: _deleteBand,
-        onAddBand: _addBandAfter,
+        onAddBand: (b) => _addBandAfter(b),
       );
     }
     return _pagePanel();
@@ -1575,9 +2115,14 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
         title: const Text('اخبار'),
         actions: [
           IconButton(
+            tooltip: 'پورا صفحہ',
+            icon: const Icon(Icons.fit_screen),
+            onPressed: _fit,
+          ),
+          IconButton(
             tooltip: 'نمونہ',
             icon: const Icon(Icons.dashboard_customize),
-            onPressed: _pickTemplate,
+            onPressed: () => _pickTemplate(false),
           ),
           IconButton(
             tooltip: 'PDF بنائیں',
@@ -1592,12 +2137,10 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
             flex: 5,
             child: LayoutBuilder(
               builder: (context, cons) {
+                viewW = cons.maxWidth;
                 if (!fitted) {
                   fitted = true;
-                  final s = cons.maxWidth / kPageW;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    tc.value = Matrix4.diagonal3Values(s, s, 1);
-                  });
+                  WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
                 }
                 return ColoredBox(
                   color: Colors.grey.shade400,
@@ -1611,6 +2154,7 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
                       key: pageKey,
                       child: PaperView(
                         paper: paper,
+                        pageIndex: cur,
                         ratio: ratio,
                         selBand: selBand,
                         selBlock: selBlock,
@@ -1624,6 +2168,33 @@ class _NewspaperScreenState extends State<NewspaperScreen> {
                   ),
                 );
               },
+            ),
+          ),
+          Container(
+            color: Colors.white,
+            height: 52,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              children: [
+                for (var i = 0; i < paper.pages.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text('صفحہ ${i + 1}'),
+                      selected: i == cur,
+                      onSelected: (_) => _goPage(i),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ActionChip(
+                    avatar: const Icon(Icons.add, size: 18),
+                    label: const Text('نیا صفحہ'),
+                    onPressed: () => _pickTemplate(true),
+                  ),
+                ),
+              ],
             ),
           ),
           const Divider(height: 1),
@@ -1755,6 +2326,8 @@ class _PosterScreenState extends State<PosterScreen> {
               value: template,
               decoration: const InputDecoration(
                 labelText: 'نمونہ (رنگ)',
+                filled: true,
+                fillColor: Colors.white,
                 border: OutlineInputBorder(),
               ),
               items: [
