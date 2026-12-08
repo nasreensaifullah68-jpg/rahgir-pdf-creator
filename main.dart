@@ -23,7 +23,11 @@ import 'package:share_plus/share_plus.dart';
 //  پرنٹ PDF / سوشل میڈیا PDF / PNG / JPG، شیئرنگ، کتاب، پوسٹر
 // ---------------------------------------------------------------------------
 
-void main() => runApp(const RahgirApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  loadCustomColors();
+  runApp(const RahgirApp());
+}
 
 const Color kGreen = Color(0xFF1B5E20);
 const Color kDarkGreen = Color(0xFF0B3D1A);
@@ -115,24 +119,65 @@ const List<String> kFontNames = [
   'نوٹو نسخ عربی',
   'امیری',
   'لطیف',
+  'گلزار نستعلیق',
+  'شہرزاد',
+  'عارف رقعہ',
+  'مرزا',
+  'کتیبہ',
+  'قاہرہ',
+  'طجوّل',
+  'المراعی',
+  'نوٹو کوفی',
+  'نوٹو سینس عربی',
+  'ریم کوفی',
+  'لالیزار',
+  'چینگا',
+  'رکّاس',
 ];
+
+const List<String> kFontFamilies = [
+  'Noto Nastaliq Urdu',
+  'Noto Naskh Arabic',
+  'Amiri',
+  'Lateef',
+  'Gulzar',
+  'Scheherazade New',
+  'Aref Ruqaa',
+  'Mirza',
+  'Katibeh',
+  'Cairo',
+  'Tajawal',
+  'Almarai',
+  'Noto Kufi Arabic',
+  'Noto Sans Arabic',
+  'Reem Kufi',
+  'Lalezar',
+  'Changa',
+  'Rakkas',
+];
+
+// نستعلیق فونٹس کو لائنوں میں زیادہ جگہ چاہیے
+const Set<int> kTallFonts = {0, 4};
 
 int gBodyFont = 0;
 
 TextStyle fontStyle(int idx, double size, FontWeight w, Color c, double h) {
-  switch (idx) {
-    case 1:
-      return GoogleFonts.notoNaskhArabic(
-          fontSize: size, fontWeight: w, color: c, height: h);
-    case 2:
-      return GoogleFonts.amiri(
-          fontSize: size, fontWeight: w, color: c, height: h);
-    case 3:
-      return GoogleFonts.lateef(
-          fontSize: size, fontWeight: w, color: c, height: h);
-    default:
-      return GoogleFonts.notoNastaliqUrdu(
-          fontSize: size, fontWeight: w, color: c, height: h);
+  final i = (idx >= 0 && idx < kFontFamilies.length) ? idx : 0;
+  try {
+    return GoogleFonts.getFont(
+      kFontFamilies[i],
+      fontSize: size,
+      fontWeight: w,
+      color: c,
+      height: h,
+    );
+  } catch (_) {
+    return GoogleFonts.notoNastaliqUrdu(
+      fontSize: size,
+      fontWeight: w,
+      color: c,
+      height: h,
+    );
   }
 }
 
@@ -142,7 +187,7 @@ TextStyle nast(double size,
     double height = 1.9,
     int? font}) {
   final f = font ?? gBodyFont;
-  final h = f == 0 ? height : height * 0.72;
+  final h = kTallFonts.contains(f) ? height : height * 0.72;
   return fontStyle(
     f,
     size,
@@ -154,10 +199,19 @@ TextStyle nast(double size,
 
 Future<void> ensureFonts(Paper p) async {
   gBodyFont = p.bodyFont;
-  nast(12);
-  nast(12, bold: true);
-  nast(12, font: p.m.font);
-  nast(12, bold: true, font: p.m.font);
+  final used = <int>{p.bodyFont, p.m.font};
+  for (final pg in p.pages) {
+    for (final r in pg.rows) {
+      for (final b in r.blocks) {
+        if (b.headFont >= 0) used.add(b.headFont);
+        if (b.bodyFont >= 0) used.add(b.bodyFont);
+      }
+    }
+  }
+  for (final f in used) {
+    nast(12, font: f);
+    nast(12, bold: true, font: f);
+  }
   await GoogleFonts.pendingFonts();
 }
 
@@ -234,6 +288,7 @@ Widget editField(
   ValueChanged<String> onChanged, {
   int lines = 1,
   TextInputType? type,
+  VoidCallback? onTap,
 }) {
   return Padding(
     padding: const EdgeInsets.only(bottom: 10),
@@ -242,6 +297,7 @@ Widget editField(
       maxLines: lines,
       minLines: lines == 1 ? 1 : 2,
       keyboardType: type,
+      onTap: onTap,
       textDirection: TextDirection.rtl,
       onChanged: onChanged,
       decoration: InputDecoration(
@@ -272,34 +328,198 @@ Widget sliderRow(String label, double value, double min, double max,
   );
 }
 
-Widget colorRow(String label, Color current, ValueChanged<Color> onPick,
-    {List<Color> colors = kPalette}) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      children: [
-        Text(label),
-        const SizedBox(width: 10),
-        for (final c in colors)
-          GestureDetector(
-            onTap: () => onPick(c),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: c,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  width: current == c ? 3 : 1,
-                  color: current == c ? Colors.blue : Colors.grey,
-                ),
+List<Color> gCustomColors = [];
+
+String _hex(Color c) =>
+    (c.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+
+void _rememberColor(Color c) {
+  if (kPalette.contains(c) ||
+      kBgPalette.contains(c) ||
+      gCustomColors.contains(c)) {
+    return;
+  }
+  gCustomColors.insert(0, c);
+  if (gCustomColors.length > 14) {
+    gCustomColors = gCustomColors.sublist(0, 14);
+  }
+  saveCustomColors();
+}
+
+Future<Color?> pickColor(BuildContext context, Color initial) {
+  var c = initial;
+  final hex = TextEditingController(text: _hex(initial));
+  final swatches = <Color>[
+    Colors.black,
+    Colors.white,
+    Colors.grey.shade800,
+    Colors.grey.shade500,
+    Colors.grey.shade300,
+    for (final m in Colors.primaries) m.shade900,
+    for (final m in Colors.primaries) m.shade600,
+    for (final m in Colors.primaries) m.shade300,
+    for (final m in Colors.primaries) m.shade100,
+  ];
+  return showDialog<Color>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) {
+        final r = (c.value >> 16) & 255;
+        final g = (c.value >> 8) & 255;
+        final b = c.value & 255;
+        void apply(Color n) {
+          setS(() {
+            c = n;
+            hex.text = _hex(n);
+          });
+        }
+
+        return AlertDialog(
+          title: const Text('رنگ چنیں'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: c,
+                      border: Border.all(),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: [
+                      for (final s in swatches)
+                        GestureDetector(
+                          onTap: () => apply(s),
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: s,
+                              border: Border.all(color: Colors.black26),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  sliderRow('سرخ', r.toDouble(), 0, 255,
+                      (v) => apply(Color.fromARGB(255, v.round(), g, b))),
+                  sliderRow('سبز', g.toDouble(), 0, 255,
+                      (v) => apply(Color.fromARGB(255, r, v.round(), b))),
+                  sliderRow('نیلا', b.toDouble(), 0, 255,
+                      (v) => apply(Color.fromARGB(255, r, g, v.round()))),
+                  TextField(
+                    controller: hex,
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(
+                      labelText: 'ہیکس کوڈ (مثلاً 1B5E20)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (v) {
+                      final t = v.replaceAll('#', '').trim();
+                      if (t.length == 6) {
+                        final n = int.tryParse(t, radix: 16);
+                        if (n != null) setS(() => c = Color(0xFF000000 | n));
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
           ),
-      ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('منسوخ'),
+            ),
+            FilledButton(
+              onPressed: () {
+                _rememberColor(c);
+                Navigator.pop(ctx, c);
+              },
+              child: const Text('ٹھیک ہے'),
+            ),
+          ],
+        );
+      },
     ),
   );
+}
+
+Widget colorRow(String label, Color? current, ValueChanged<Color> onPick,
+    {List<Color> colors = kPalette, VoidCallback? onAuto}) {
+  return Builder(builder: (context) {
+    final all = <Color>[...colors, ...gCustomColors];
+    Widget dot(Color c) => GestureDetector(
+          onTap: () => onPick(c),
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: c,
+              shape: BoxShape.circle,
+              border: Border.all(
+                width: current == c ? 3 : 1,
+                color: current == c ? Colors.blue : Colors.grey,
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(label),
+              if (onAuto != null) ...[
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: onAuto,
+                  child: Text(current == null ? 'خودکار ✓' : 'خودکار'),
+                ),
+              ],
+            ],
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (current != null && !all.contains(current)) dot(current),
+              for (final c in all) dot(c),
+              GestureDetector(
+                onTap: () async {
+                  final r = await pickColor(context, current ?? Colors.black);
+                  if (r != null) onPick(r);
+                },
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    border: Border.all(color: Colors.grey),
+                  ),
+                  child: const Icon(Icons.add, size: 20),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  });
 }
 
 Widget chipsRow(String label, List<String> names, int selected,
@@ -426,11 +646,20 @@ class Mast {
     this.color = kGreen,
     this.font = 0,
     this.logo,
+    this.nameColor = Colors.white,
+    this.height = 150,
+    this.logoSize = 110,
+    this.logoSide = 0,
+    this.hijri = '',
+    this.weather = '',
+    this.style = 1,
   });
 
   String name, tagline, day, date, issue, price, editor, city, address, phone;
-  Color color;
-  int font;
+  String hijri, weather;
+  Color color, nameColor;
+  int font, logoSide, style;
+  double height, logoSize;
   Uint8List? logo;
 
   Map<String, dynamic> toJson() => {
@@ -447,6 +676,13 @@ class Mast {
         'color': color.value,
         'font': font,
         'logo': _b64(logo),
+        'nameColor': nameColor.value,
+        'height': height,
+        'logoSize': logoSize,
+        'logoSide': logoSide,
+        'hijri': hijri,
+        'weather': weather,
+        'style': style,
       };
 
   factory Mast.fromJson(Map<String, dynamic> j) => Mast(
@@ -463,6 +699,13 @@ class Mast {
         color: _col(j['color'], kGreen),
         font: _int(j['font'], 0),
         logo: _unb64(j['logo']),
+        nameColor: _col(j['nameColor'], Colors.white),
+        height: _dbl(j['height'], 150),
+        logoSize: _dbl(j['logoSize'], 110),
+        logoSide: _int(j['logoSide'], 0),
+        hijri: _str(j['hijri']),
+        weather: _str(j['weather']),
+        style: _int(j['style'], 0),
       );
 }
 
@@ -490,6 +733,13 @@ class Block {
     this.bg = Colors.white,
     this.image,
     this.authorImage,
+    this.headFont = -1,
+    this.bodyFont = -1,
+    this.headColor,
+    this.textColor,
+    this.borderColor = Colors.black,
+    this.borderW = 2.5,
+    this.wscale = 1.0,
   });
 
   String headline, subhead, body, caption, byline;
@@ -498,8 +748,15 @@ class Block {
   bool headBold, bodyBold, dark, boxed, photo, fill;
   int headAlign; // 0 دائیں، 1 درمیان، 2 بائیں
   int bodyAlign; // 0 برابر، 1 دائیں، 2 درمیان، 3 بائیں
-  Color color, bg;
+  Color color, bg, borderColor;
+  Color? headColor, textColor;
+  int headFont, bodyFont; // -1 = اخبار کا عام فونٹ
+  double borderW, wscale;
   Uint8List? image, authorImage;
+
+  int? get hf => headFont >= 0 ? headFont : null;
+  int? get bf => bodyFont >= 0 ? bodyFont : null;
+  double get weight => math.max(0.1, span * wscale);
 
   Block copy() => Block(
         headline: headline,
@@ -524,6 +781,13 @@ class Block {
         bg: bg,
         image: image,
         authorImage: authorImage,
+        headFont: headFont,
+        bodyFont: bodyFont,
+        headColor: headColor,
+        textColor: textColor,
+        borderColor: borderColor,
+        borderW: borderW,
+        wscale: wscale,
       );
 
   Map<String, dynamic> toJson() => {
@@ -547,6 +811,13 @@ class Block {
         'fill': fill,
         'color': color.value,
         'bg': bg.value,
+        'headFont': headFont,
+        'bodyFont': bodyFont,
+        'headColor': headColor?.value,
+        'textColor': textColor?.value,
+        'borderColor': borderColor.value,
+        'borderW': borderW,
+        'wscale': wscale,
         'image': _b64(image),
         'authorImage': _b64(authorImage),
       };
@@ -572,6 +843,13 @@ class Block {
         fill: _bool(j['fill'], false),
         color: _col(j['color'], Colors.black),
         bg: _col(j['bg'], Colors.white),
+        headFont: _int(j['headFont'], -1),
+        bodyFont: _int(j['bodyFont'], -1),
+        headColor: j['headColor'] is int ? Color(j['headColor'] as int) : null,
+        textColor: j['textColor'] is int ? Color(j['textColor'] as int) : null,
+        borderColor: _col(j['borderColor'], Colors.black),
+        borderW: _dbl(j['borderW'], 2.5),
+        wscale: _dbl(j['wscale'], 1.0),
         image: _unb64(j['image']),
         authorImage: _unb64(j['authorImage']),
       );
@@ -694,6 +972,7 @@ class Paper {
     this.bodyFont = 0,
     this.pageNos = true,
     this.updated = 0,
+    this.lineColor = Colors.black,
   }) : news = news ?? [];
 
   String id, title;
@@ -705,6 +984,7 @@ class Paper {
   String sizeKey;
   bool landscape, pageNos;
   int bodyFont, updated;
+  Color lineColor;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -720,6 +1000,7 @@ class Paper {
         'bodyFont': bodyFont,
         'pageNos': pageNos,
         'updated': updated,
+        'lineColor': lineColor.value,
         'pages': pages.map((e) => e.toJson()).toList(),
         'news': news.map((e) => e.toJson()).toList(),
       };
@@ -745,6 +1026,7 @@ class Paper {
       landscape: _bool(j['landscape'], false),
       bodyFont: _int(j['bodyFont'], 0),
       pageNos: _bool(j['pageNos'], true),
+      lineColor: _col(j['lineColor'], Colors.black),
       updated: _int(j['updated'], 0),
     );
   }
@@ -867,6 +1149,102 @@ Block newArticle(int span) {
   );
 }
 
+Block newBreaking(int span) {
+  return Block(
+    headline: 'فوری خبر: یہاں لکھیں',
+    span: span,
+    dark: true,
+    color: const Color(0xFFC62828),
+    headAlign: 1,
+    headSize: 30,
+    bodyCols: 1,
+  );
+}
+
+Block newWeather(int span) {
+  return Block(
+    headline: 'آج کا موسم',
+    body: 'شہر: صاف موسم، زیادہ سے زیادہ 24 اور کم سے کم 10 ڈگری۔ ہوا: ہلکی۔',
+    span: span,
+    boxed: true,
+    headAlign: 1,
+    bodyAlign: 2,
+    headSize: 20,
+    bodySize: 12,
+    bodyCols: 1,
+  );
+}
+
+Block newPrayer(int span) {
+  return Block(
+    headline: 'اوقاتِ نماز',
+    body: 'فجر 5:30  ظہر 12:15  عصر 3:30  مغرب 5:20  عشاء 6:45',
+    span: span,
+    boxed: true,
+    dark: true,
+    color: kGreen,
+    headAlign: 1,
+    bodyAlign: 2,
+    headSize: 20,
+    bodySize: 12,
+    bodyCols: 1,
+  );
+}
+
+Block newQuote(int span) {
+  return Block(
+    headline: '"یہاں اہم اقتباس یا قولِ زریں لکھیں"',
+    byline: 'کہنے والے کا نام',
+    span: span,
+    boxed: true,
+    headAlign: 1,
+    headSize: 24,
+    bodyCols: 1,
+  );
+}
+
+Block newCartoon(int span) {
+  return Block(
+    span: span,
+    photo: true,
+    caption: 'کارٹون',
+    headline: 'کارٹون',
+    headSize: 18,
+    headAlign: 1,
+    dark: true,
+    color: Colors.black,
+    bodyCols: 1,
+  );
+}
+
+Block newPuzzle(int span) {
+  return Block(
+    headline: 'آج کی پہیلی',
+    body: 'یہاں پہیلی یا معلوماتی سوال لکھیں۔ جواب کل کے شمارے میں۔',
+    span: span,
+    boxed: true,
+    headAlign: 1,
+    headSize: 20,
+    bodySize: 12,
+    bodyCols: 1,
+  );
+}
+
+Block newNotice(int span) {
+  return Block(
+    headline: 'اعلان / ضروری اطلاع',
+    body: 'یہاں اعلان کا متن لکھیں۔',
+    span: span,
+    boxed: true,
+    dark: true,
+    color: const Color(0xFFEF6C00),
+    headAlign: 1,
+    headSize: 20,
+    bodySize: 13,
+    bodyCols: 1,
+  );
+}
+
 const List<String> kTemplateNames = [
   'پہلا صفحہ',
   'اندرونی خبروں کا صفحہ',
@@ -986,6 +1364,9 @@ void rescaleCols(Paper p, int newCols) {
     for (final band in pg.rows) {
       final bl = band.blocks;
       if (bl.isEmpty) continue;
+      for (final b in bl) {
+        b.wscale = 1;
+      }
       if (bl.length >= newCols) {
         for (final b in bl) {
           b.span = 1;
@@ -1035,7 +1416,7 @@ double blockNeed(Block b, double w, double gap) {
   if (b.headline.isNotEmpty) {
     h += _textH(
       b.headline,
-      nast(b.headSize, bold: b.headBold, height: 1.5),
+      nast(b.headSize, bold: b.headBold, height: 1.5, font: b.hf),
       iw - 8,
       TextAlign.right,
     );
@@ -1043,7 +1424,7 @@ double blockNeed(Block b, double w, double gap) {
   if (b.subhead.isNotEmpty) {
     h += _textH(
       b.subhead,
-      nast(b.bodySize + 3, bold: true, height: 1.7),
+      nast(b.bodySize + 3, bold: true, height: 1.7, font: b.bf),
       iw - 8,
       TextAlign.right,
     );
@@ -1055,7 +1436,7 @@ double blockNeed(Block b, double w, double gap) {
             30,
             _textH(
                   b.byline,
-                  nast(15, bold: true, height: 1.6),
+                  nast(15, bold: true, height: 1.6, font: b.bf),
                   iw - 16,
                   TextAlign.right,
                 ) +
@@ -1072,7 +1453,7 @@ double blockNeed(Block b, double w, double gap) {
         bodyH,
         _textH(
           part,
-          nast(b.bodySize, bold: b.bodyBold, height: b.lineH),
+          nast(b.bodySize, bold: b.bodyBold, height: b.lineH, font: b.bf),
           cw,
           TextAlign.justify,
         ),
@@ -1094,13 +1475,13 @@ double blockNeed(Block b, double w, double gap) {
 }
 
 double bandNeed(Band band, double innerW, double gap) {
-  var sum = 0;
+  var sum = 0.0;
   for (final b in band.blocks) {
-    sum += math.max(1, b.span);
+    sum += b.weight;
   }
   var need = 0.0;
   for (final b in band.blocks) {
-    final w = innerW * math.max(1, b.span) / sum;
+    final w = innerW * b.weight / sum;
     need = math.max(need, blockNeed(b, w, gap));
   }
   return need + 2;
@@ -1108,7 +1489,7 @@ double bandNeed(Band band, double innerW, double gap) {
 
 double contentH(Paper p, bool mast) {
   final h = kPageW * paperRatio(p) - 2 * p.margin;
-  final head = mast ? 150 + (p.m.tagline.isNotEmpty ? 30 : 0) + 8 : 46;
+  final head = mast ? p.m.height + (p.m.tagline.isNotEmpty ? 30 : 0) + 8 : 46;
   final foot = p.pageNos ? 24 : 0;
   return h - head - 4 - foot;
 }
@@ -1127,12 +1508,12 @@ List<String> overflowReport(Paper p) {
     }
     for (final band in pg.rows) {
       final actual = avail * math.max(1, band.flex) / sumFlex;
-      var sumSpan = 0;
+      var sumW = 0.0;
       for (final b in band.blocks) {
-        sumSpan += math.max(1, b.span);
+        sumW += b.weight;
       }
       for (final b in band.blocks) {
-        final w = innerW * math.max(1, b.span) / sumSpan;
+        final w = innerW * b.weight / sumW;
         if (blockNeed(b, w, p.gap) > actual + 3) {
           final t = b.headline.isEmpty ? 'بغیر سرخی' : b.headline;
           out.add('صفحہ ${i + 1}: "$t" کا مواد کٹ رہا ہے');
@@ -1348,6 +1729,74 @@ Future<List<NPage>> autoPages(
   return pages;
 }
 
+
+/// کسی حصے کی جگہ (صفحے کے نقطوں میں)؛ لکھتے وقت ذرا بڑا دکھانے کے کام آتی ہے
+Rect blockRect(Paper p, NPage pg, int bi, int ki) {
+  final innerW = kPageW - 2 * p.margin;
+  final head =
+      pg.showMast ? p.m.height + (p.m.tagline.isNotEmpty ? 30 : 0) + 8 : 46.0;
+  final avail = contentH(p, pg.showMast);
+  var sumFlex = 0;
+  for (final r in pg.rows) {
+    sumFlex += math.max(1, r.flex);
+  }
+  var before = 0;
+  for (var i = 0; i < bi; i++) {
+    before += math.max(1, pg.rows[i].flex);
+  }
+  final top = p.margin + head + 4 + avail * before / sumFlex;
+  final h = avail * math.max(1, pg.rows[bi].flex) / sumFlex;
+  final band = pg.rows[bi];
+  var sumW = 0.0;
+  for (final b in band.blocks) {
+    sumW += b.weight;
+  }
+  var wBefore = 0.0;
+  for (var j = 0; j < ki; j++) {
+    wBefore += band.blocks[j].weight;
+  }
+  final w = innerW * band.blocks[ki].weight / sumW;
+  final right = kPageW - p.margin - innerW * wBefore / sumW;
+  return Rect.fromLTWH(right - w, top, w, h);
+}
+
+/// کسی پٹی کے حصوں کی چوڑائیاں دوبارہ کل کالموں کے برابر کرنا
+void normalizeBand(Band band, int cols) {
+  final bl = band.blocks;
+  if (bl.isEmpty) return;
+  for (final b in bl) {
+    b.wscale = 1;
+  }
+  if (bl.length >= cols) {
+    for (final b in bl) {
+      b.span = 1;
+    }
+    return;
+  }
+  var total = 0;
+  for (final b in bl) {
+    total += b.span;
+  }
+  var sum = 0;
+  for (final b in bl) {
+    b.span = math.max(1, (b.span * cols / total).round());
+    sum += b.span;
+  }
+  var i = bl.length - 1;
+  var guard = 0;
+  while (sum != cols && guard < 60) {
+    if (sum < cols) {
+      bl[i].span++;
+      sum++;
+    } else if (bl[i].span > 1) {
+      bl[i].span--;
+      sum--;
+    }
+    i = (i - 1 + bl.length) % bl.length;
+    guard++;
+  }
+}
+
 // ===========================================================================
 //  محفوظ کرنا / کھولنا (پروجیکٹ مینجمنٹ) اور ایکسپورٹ کے مددگار
 // ===========================================================================
@@ -1528,6 +1977,24 @@ Future<void> shareImages(List<Uint8List> imgs, String ext) async {
   await Share.shareXFiles(files, text: 'اخبار');
 }
 
+Future<void> saveCustomColors() async {
+  try {
+    final d = await _sub('settings');
+    await File('${d.path}/colors.json')
+        .writeAsString(jsonEncode(gCustomColors.map((c) => c.value).toList()));
+  } catch (_) {}
+}
+
+Future<void> loadCustomColors() async {
+  try {
+    final d = await _sub('settings');
+    final f = File('${d.path}/colors.json');
+    if (!await f.exists()) return;
+    final l = jsonDecode(await f.readAsString()) as List;
+    gCustomColors = l.whereType<int>().map((v) => Color(v)).toList();
+  } catch (_) {}
+}
+
 // ===========================================================================
 //  اخبار کے صفحے کی تصویر (اسکرین پر بھی، PDF / تصویر میں بھی یہی)
 // ===========================================================================
@@ -1556,6 +2023,7 @@ class PaperView extends StatelessWidget {
     required this.onBlock,
     required this.onMast,
     required this.onEmpty,
+    this.onDrop,
   });
 
   final Paper paper;
@@ -1567,6 +2035,7 @@ class PaperView extends StatelessWidget {
   final void Function(int, int) onBlock;
   final VoidCallback onMast;
   final VoidCallback onEmpty;
+  final void Function(int fb, int fi, int tb, int ti, int zone)? onDrop;
 
   @override
   Widget build(BuildContext context) {
@@ -1579,50 +2048,84 @@ class PaperView extends StatelessWidget {
       for (var i = 0; i < band.blocks.length; i++) {
         final blk = band.blocks[i];
         final sel = !export && selBand == b && selBlock == i;
+        final lc = paper.lineColor;
+        Widget cell = Container(
+          decoration: BoxDecoration(
+            color: blk.bg,
+            border: Border(
+              top: b > 0 ? BorderSide(width: 1.2, color: lc) : BorderSide.none,
+              left: i < band.blocks.length - 1
+                  ? BorderSide(width: 0.8, color: lc)
+                  : BorderSide.none,
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Padding(
+                padding: blk.fill
+                    ? EdgeInsets.zero
+                    : EdgeInsets.symmetric(
+                        horizontal: paper.gap,
+                        vertical: 5,
+                      ),
+                child: _content(blk),
+              ),
+              if (sel)
+                IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: const Color(0xFF1565C0),
+                        width: 4,
+                      ),
+                    ),
+                  ),
+                ),
+              if (!export && onDrop != null) _targets(b, i),
+            ],
+          ),
+        );
+        if (!export && onDrop != null) {
+          cell = LongPressDraggable<List<int>>(
+            data: [b, i],
+            delay: const Duration(milliseconds: 350),
+            dragAnchorStrategy: pointerDragAnchorStrategy,
+            feedback: Material(
+              color: Colors.transparent,
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1565C0),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: const [
+                      BoxShadow(blurRadius: 8, color: Colors.black38)
+                    ],
+                  ),
+                  child: Text(
+                    blk.headline.isEmpty ? 'یہ حصہ' : blk.headline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                  ),
+                ),
+              ),
+            ),
+            childWhenDragging: Opacity(opacity: 0.3, child: cell),
+            child: cell,
+          );
+        }
         blocks.add(
           Expanded(
-            flex: blk.span < 1 ? 1 : blk.span,
+            flex: math.max(1, (blk.weight * 1000).round()),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => onBlock(b, i),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: blk.bg,
-                  border: Border(
-                    top: b > 0
-                        ? const BorderSide(width: 1.2)
-                        : BorderSide.none,
-                    left: i < band.blocks.length - 1
-                        ? const BorderSide(width: 0.8)
-                        : BorderSide.none,
-                  ),
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Padding(
-                      padding: blk.fill
-                          ? EdgeInsets.zero
-                          : EdgeInsets.symmetric(
-                              horizontal: paper.gap,
-                              vertical: 5,
-                            ),
-                      child: _content(blk),
-                    ),
-                    if (sel)
-                      IgnorePointer(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: const Color(0xFF1565C0),
-                              width: 4,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              child: cell,
             ),
           ),
         );
@@ -1669,6 +2172,46 @@ class PaperView extends StatelessWidget {
     );
   }
 
+  Widget _zone(int b, int i, int zone, Alignment al) {
+    return Expanded(
+      child: DragTarget<List<int>>(
+        onWillAcceptWithDetails: (d) => !(d.data[0] == b && d.data[1] == i),
+        onAcceptWithDetails: (d) => onDrop!(d.data[0], d.data[1], b, i, zone),
+        builder: (context, cand, rej) {
+          if (cand.isEmpty) return const SizedBox.expand();
+          final horizontal = zone >= 2;
+          return Container(
+            color: const Color(0x331565C0),
+            alignment: al,
+            child: Container(
+              width: horizontal ? 8 : double.infinity,
+              height: horizontal ? double.infinity : 8,
+              color: const Color(0xFF1565C0),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _targets(int b, int i) {
+    return Column(
+      children: [
+        Expanded(flex: 3, child: Row(children: [_zone(b, i, 0, Alignment.topCenter)])),
+        Expanded(
+          flex: 4,
+          child: Row(
+            children: [
+              _zone(b, i, 3, Alignment.centerRight),
+              _zone(b, i, 2, Alignment.centerLeft),
+            ],
+          ),
+        ),
+        Expanded(flex: 3, child: Row(children: [_zone(b, i, 1, Alignment.bottomCenter)])),
+      ],
+    );
+  }
+
   Widget _strip(NPage pg) {
     final m = paper.m;
     return GestureDetector(
@@ -1676,10 +2219,10 @@ class PaperView extends StatelessWidget {
       onTap: onMast,
       child: Container(
         height: 42,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(width: 3),
-            bottom: BorderSide(width: 1.5),
+            top: BorderSide(width: 3, color: paper.lineColor),
+            bottom: BorderSide(width: 1.5, color: paper.lineColor),
           ),
         ),
         child: Row(
@@ -1743,9 +2286,9 @@ class PaperView extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: selected ? const Color(0x221565C0) : null,
-          border: const Border(
-            top: BorderSide(width: 3),
-            bottom: BorderSide(width: 3),
+          border: Border(
+            top: BorderSide(width: 3, color: paper.lineColor),
+            bottom: BorderSide(width: 3, color: paper.lineColor),
           ),
         ),
         child: Column(
@@ -1767,8 +2310,11 @@ class PaperView extends StatelessWidget {
                   ),
                 ),
               ),
+            if (m.style == 1)
+              _realMast(m)
+            else
             SizedBox(
-              height: 150,
+              height: m.height,
               child: Row(
                 children: [
                   Expanded(
@@ -1784,12 +2330,12 @@ class PaperView extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (m.logo != null) ...[
+                                if (m.logo != null && m.logoSide == 0) ...[
                                   Image.memory(
                                     m.logo!,
-                                    height: 110,
+                                    height: m.logoSize,
                                     fit: BoxFit.contain,
-                                    cacheHeight: 300,
+                                    cacheHeight: 400,
                                   ),
                                   const SizedBox(width: 14),
                                 ],
@@ -1800,7 +2346,7 @@ class PaperView extends StatelessWidget {
                                       m.name,
                                       style: nast(72,
                                           bold: true,
-                                          color: Colors.white,
+                                          color: m.nameColor,
                                           height: 1.5,
                                           font: m.font),
                                     ),
@@ -1809,12 +2355,21 @@ class PaperView extends StatelessWidget {
                                         m.city,
                                         style: nast(18,
                                             bold: true,
-                                            color: Colors.white,
+                                            color: m.nameColor,
                                             height: 1.5,
                                             font: m.font),
                                       ),
                                   ],
                                 ),
+                                if (m.logo != null && m.logoSide == 1) ...[
+                                  const SizedBox(width: 14),
+                                  Image.memory(
+                                    m.logo!,
+                                    height: m.logoSize,
+                                    fit: BoxFit.contain,
+                                    cacheHeight: 400,
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1843,6 +2398,117 @@ class PaperView extends StatelessWidget {
     );
   }
 
+  Widget _ear(List<String> lines, {bool leftSide = false}) {
+    final l = lines.where((e) => e.trim().isNotEmpty).toList();
+    final m = paper.m;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        border: Border.all(width: 1.5, color: paper.lineColor),
+      ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < l.length; i++)
+                Text(l[i],
+                    textAlign: TextAlign.center,
+                    style: nast(i == 0 ? 15 : 13,
+                        bold: i == 0, height: 1.7, font: m.font)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _realMast(Mast m) {
+    final nameBox = Container(
+      margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+      color: m.color,
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (m.logo != null && m.logoSide == 0) ...[
+                  Image.memory(m.logo!,
+                      height: m.logoSize, fit: BoxFit.contain, cacheHeight: 400),
+                  const SizedBox(width: 14),
+                ],
+                Text(
+                  m.name,
+                  style: nast(80,
+                      bold: true,
+                      color: m.nameColor,
+                      height: 1.5,
+                      font: m.font),
+                ),
+                if (m.logo != null && m.logoSide == 1) ...[
+                  const SizedBox(width: 14),
+                  Image.memory(m.logo!,
+                      height: m.logoSize, fit: BoxFit.contain, cacheHeight: 400),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final infoBits = <String>[
+      if (m.city.isNotEmpty) m.city,
+      if (m.address.isNotEmpty) m.address,
+      if (m.phone.isNotEmpty) m.phone,
+      if (m.editor.trim().isNotEmpty) m.editor,
+    ];
+    return SizedBox(
+      height: m.height,
+      child: Column(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: _ear([m.issue, m.price, m.weather]),
+                ),
+                Expanded(flex: 6, child: nameBox),
+                Expanded(
+                  flex: 2,
+                  child: _ear(['${m.day}', m.date, m.hijri], leftSide: true),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            height: 24,
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(width: 1, color: paper.lineColor),
+                bottom: BorderSide(width: 0.6, color: paper.lineColor),
+              ),
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  infoBits.join('   ●   '),
+                  style: nast(12, bold: true, height: 1.5, font: m.font),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _fillImage(Block b) {
     if (b.image != null) {
       return Image.memory(
@@ -1864,7 +2530,8 @@ class PaperView extends StatelessWidget {
 
   Widget _content(Block b) {
     if (b.fill) return _fillImage(b);
-    final tc = textColorFor(b);
+    final tc = b.textColor ?? textColorFor(b);
+    final hc = b.dark ? (b.headColor ?? Colors.white) : (b.headColor ?? tc);
 
     final kids = <Widget>[];
     if (b.headline.isNotEmpty) {
@@ -1879,8 +2546,9 @@ class PaperView extends StatelessWidget {
             style: nast(
               b.headSize,
               bold: b.headBold,
-              color: b.dark ? Colors.white : tc,
+              color: hc,
               height: 1.5,
+              font: b.hf,
             ),
           ),
         ),
@@ -1893,7 +2561,8 @@ class PaperView extends StatelessWidget {
           child: Text(
             b.subhead,
             textAlign: headAlignOf(b.headAlign),
-            style: nast(b.bodySize + 3, bold: true, color: tc, height: 1.7),
+            style: nast(b.bodySize + 3,
+                bold: true, color: tc, height: 1.7, font: b.bf),
           ),
         ),
       );
@@ -1918,7 +2587,7 @@ class PaperView extends StatelessWidget {
               Expanded(
                 child: Text(
                   b.byline,
-                  style: nast(15, bold: true, color: tc, height: 1.6),
+                  style: nast(15, bold: true, color: tc, height: 1.6, font: b.bf),
                 ),
               ),
             ],
@@ -1937,7 +2606,7 @@ class PaperView extends StatelessWidget {
     );
     if (b.boxed) {
       inner = Container(
-        decoration: BoxDecoration(border: Border.all(width: 2.5, color: tc)),
+        decoration: BoxDecoration(border: Border.all(width: b.borderW, color: b.borderColor)),
         padding: const EdgeInsets.all(4),
         child: inner,
       );
@@ -1975,7 +2644,8 @@ class PaperView extends StatelessWidget {
             child: Text(
               b.caption,
               textAlign: TextAlign.center,
-              style: nast(10.5, color: textColorFor(b), height: 1.8),
+              style: nast(10.5,
+                  color: b.textColor ?? textColorFor(b), height: 1.8, font: b.bf),
             ),
           ),
       ],
@@ -1985,7 +2655,7 @@ class PaperView extends StatelessWidget {
   Widget _bodyCols(Block b) {
     final n = b.bodyCols < 1 ? 1 : b.bodyCols;
     final parts = splitWords(b.body, n);
-    final tc = textColorFor(b);
+    final tc = b.textColor ?? textColorFor(b);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2009,6 +2679,7 @@ class PaperView extends StatelessWidget {
                     bold: b.bodyBold,
                     color: tc,
                     height: b.lineH,
+                    font: b.bf,
                   ),
                 ),
               ),
@@ -2060,6 +2731,10 @@ class _MastEditorState extends State<MastEditor> {
       TextEditingController(text: widget.mast.address);
   late final TextEditingController phone =
       TextEditingController(text: widget.mast.phone);
+  late final TextEditingController hijri =
+      TextEditingController(text: widget.mast.hijri);
+  late final TextEditingController weather =
+      TextEditingController(text: widget.mast.weather);
 
   void touch() {
     widget.onChanged();
@@ -2083,8 +2758,30 @@ class _MastEditorState extends State<MastEditor> {
             TextButton(onPressed: widget.onClose, child: const Text('بند کریں')),
           ],
         ),
+        chipsRow('ماسٹ ہیڈ کا انداز',
+            ['سادہ', 'اصلی اخباری (دونوں طرف خانے)'], m.style, (i) {
+          m.style = i;
+          touch();
+        }),
         colorRow('ماسٹ ہیڈ کا رنگ', m.color, (c) {
           m.color = c;
+          touch();
+        }),
+        colorRow('اخبار کے نام کا رنگ', m.nameColor, (c) {
+          m.nameColor = c;
+          touch();
+        }, colors: [Colors.white, ...kPalette]),
+        sliderRow('ماسٹ ہیڈ کی اونچائی', m.height, 90, 300, (v) {
+          m.height = v.roundToDouble();
+          touch();
+        }),
+        sliderRow('لوگو کا سائز', m.logoSize, 30, 280, (v) {
+          m.logoSize = v.roundToDouble();
+          touch();
+        }),
+        chipsRow('لوگو کی جگہ', ['نام کے دائیں', 'نام کے بائیں'], m.logoSide,
+            (i) {
+          m.logoSide = i;
           touch();
         }),
         chipsRow('ماسٹ ہیڈ کا فونٹ', kFontNames, m.font, (i) {
@@ -2109,6 +2806,14 @@ class _MastEditorState extends State<MastEditor> {
         }),
         editField(date, 'تاریخ', (v) {
           m.date = v;
+          widget.onChanged();
+        }),
+        editField(hijri, 'اسلامی تاریخ', (v) {
+          m.hijri = v;
+          widget.onChanged();
+        }),
+        editField(weather, 'موسم (مثلاً: لاہور 24° صاف)', (v) {
+          m.weather = v;
           widget.onChanged();
         }),
         editField(issue, 'جلد / شمارہ نمبر', (v) {
@@ -2188,6 +2893,7 @@ class BlockEditor extends StatefulWidget {
     required this.onBandMove,
     required this.onBandDelete,
     required this.onAddBand,
+    this.onFocus,
   });
 
   final Block block;
@@ -2202,6 +2908,7 @@ class BlockEditor extends StatefulWidget {
   final void Function(int) onBandMove;
   final VoidCallback onBandDelete;
   final void Function(Block) onAddBand;
+  final VoidCallback? onFocus;
 
   @override
   State<BlockEditor> createState() => _BlockEditorState();
@@ -2248,15 +2955,15 @@ class _BlockEditorState extends State<BlockEditor> {
           editField(head, 'سرخی', (v) {
             b.headline = v;
             widget.onChanged();
-          }),
+          }, onTap: widget.onFocus),
           editField(sub, 'ذیلی سرخی / تعارف', (v) {
             b.subhead = v;
             widget.onChanged();
-          }),
+          }, onTap: widget.onFocus),
           editField(by, 'رپورٹر / کالم نگار / مصنف کا نام', (v) {
             b.byline = v;
             widget.onChanged();
-          }),
+          }, onTap: widget.onFocus),
           Row(
             children: [
               Expanded(
@@ -2288,7 +2995,7 @@ class _BlockEditorState extends State<BlockEditor> {
           editField(body, 'خبر کا متن', (v) {
             b.body = v;
             widget.onChanged();
-          }, lines: 6),
+          }, lines: 6, onTap: widget.onFocus),
           const Text('سرخی کا سائز:'),
           Wrap(
             spacing: 6,
@@ -2357,12 +3064,84 @@ class _BlockEditorState extends State<BlockEditor> {
             b.bodyCols = v.round();
             touch();
           }),
+          chipsRow('سرخی کا فونٹ', ['عام', ...kFontNames], b.headFont + 1,
+              (i) {
+            b.headFont = i - 1;
+            touch();
+          }),
+          chipsRow('متن کا فونٹ', ['عام', ...kFontNames], b.bodyFont + 1, (i) {
+            b.bodyFont = i - 1;
+            touch();
+          }),
+          colorRow('سرخی کا رنگ', b.headColor, (c) {
+            b.headColor = c;
+            touch();
+          }, onAuto: () {
+            b.headColor = null;
+            touch();
+          }),
+          colorRow('لکھائی کا رنگ', b.textColor, (c) {
+            b.textColor = c;
+            touch();
+          }, onAuto: () {
+            b.textColor = null;
+            touch();
+          }),
         ],
+        Row(
+          children: [
+            const Text('چوڑائی:'),
+            IconButton(
+              onPressed: () {
+                b.wscale = math.max(0.3, b.wscale - 0.1);
+                touch();
+              },
+              icon: const Icon(Icons.remove_circle_outline),
+            ),
+            IconButton(
+              onPressed: () {
+                b.wscale = math.min(4.0, b.wscale + 0.1);
+                touch();
+              },
+              icon: const Icon(Icons.add_circle_outline),
+            ),
+            TextButton(
+              onPressed: () {
+                normalizeBand(widget.band, widget.cols);
+                touch();
+              },
+              child: const Text('برابر کریں'),
+            ),
+          ],
+        ),
+        sliderRow('چوڑائی (باریک)', b.wscale * 10, 3, 40, (v) {
+          b.wscale = v / 10;
+          touch();
+        }),
         sliderRow('خبر کتنے کالموں میں', b.span.toDouble(), 1,
             widget.cols.toDouble(), (v) {
           b.span = v.round();
           touch();
         }),
+        Row(
+          children: [
+            const Text('اونچائی:'),
+            IconButton(
+              onPressed: () {
+                widget.band.flex = math.max(1, widget.band.flex - 1);
+                touch();
+              },
+              icon: const Icon(Icons.remove_circle_outline),
+            ),
+            IconButton(
+              onPressed: () {
+                widget.band.flex = math.min(100, widget.band.flex + 1);
+                touch();
+              },
+              icon: const Icon(Icons.add_circle_outline),
+            ),
+          ],
+        ),
         sliderRow('پٹی کی اونچائی', widget.band.flex.toDouble(), 1, 100, (v) {
           widget.band.flex = v.round();
           touch();
@@ -2395,6 +3174,16 @@ class _BlockEditorState extends State<BlockEditor> {
               touch();
             },
           ),
+          if (b.boxed) ...[
+            colorRow('بارڈر کا رنگ', b.borderColor, (c) {
+              b.borderColor = c;
+              touch();
+            }),
+            sliderRow('بارڈر کی موٹائی', b.borderW, 0.5, 10, (v) {
+              b.borderW = double.parse(v.toStringAsFixed(1));
+              touch();
+            }),
+          ],
         ],
         SwitchListTile(
           dense: true,
@@ -3324,6 +4113,9 @@ class _NewspaperScreenState extends State<NewspaperScreen>
   bool exporting = false;
   bool fitted = false;
   double viewW = 360;
+  double viewH = 400;
+  bool focusZoom = true;
+  Matrix4? _savedTc;
   Timer? _auto;
   final GlobalKey pageKey = GlobalKey();
   final TransformationController tc = TransformationController();
@@ -3383,11 +4175,14 @@ class _NewspaperScreenState extends State<NewspaperScreen>
 
   void _refresh() => _mut(() {});
 
-  void _deselect() => setState(() {
-        selBand = null;
-        selBlock = null;
-        selMast = false;
-      });
+  void _deselect() {
+    _restoreZoom();
+    setState(() {
+      selBand = null;
+      selBlock = null;
+      selMast = false;
+    });
+  }
 
   void _select(int b, int i) => setState(() {
         selBand = b;
@@ -3401,9 +4196,113 @@ class _NewspaperScreenState extends State<NewspaperScreen>
         selMast = true;
       });
 
+  double get _pageH => kPageW * paperRatio(paper);
+
+  /// صفحہ اسکرین کے بیچ میں رکھنا (چھوٹا ہو تو بیچ میں، بڑا ہو تو کنارے سے باہر نہ جائے)
+  Matrix4 _centered(double sc, double tx, double ty) {
+    final w = kPageW * sc;
+    final h = _pageH * sc;
+    if (w <= viewW) {
+      tx = (viewW - w) / 2;
+    } else {
+      tx = tx.clamp(viewW - w, 0.0).toDouble();
+    }
+    if (h <= viewH) {
+      ty = (viewH - h) / 2;
+    } else {
+      ty = ty.clamp(viewH - h, 0.0).toDouble();
+    }
+    return Matrix4.identity()
+      ..translate(tx, ty)
+      ..scale(sc, sc, 1);
+  }
+
+  void _settle() {
+    final m = tc.value;
+    final sc = m.getMaxScaleOnAxis();
+    final t = m.getTranslation();
+    tc.value = _centered(sc, t.x, t.y);
+  }
+
   void _fit() {
-    final s = viewW / kPageW;
-    tc.value = Matrix4.diagonal3Values(s, s, 1);
+    final s = math.min(viewW / kPageW, viewH / _pageH);
+    _savedTc = null;
+    tc.value = _centered(s, 0, 0);
+  }
+
+  double get _scale => tc.value.getMaxScaleOnAxis();
+
+  void _zoomBy(double f) {
+    _savedTc = null;
+    final old = _scale;
+    final ns = (old * f).clamp(0.1, 5.0);
+    final k = ns / old;
+    final cx = viewW / 2, cy = viewH / 2;
+    final tr = tc.value.getTranslation();
+    // اسکرین کے بیچ والے نقطے کو جگہ پر رکھ کر ضرب
+    final tx = cx - (cx - tr.x) * k;
+    final ty = cy - (cy - tr.y) * k;
+    tc.value = _centered(ns, tx, ty);
+  }
+
+  /// لکھتے وقت وہ حصہ ذرا بڑا کر کے سامنے لانا
+  void _focusBlock() {
+    if (!focusZoom || selBand == null || selBlock == null) return;
+    if (selBand! >= pg.rows.length ||
+        selBlock! >= pg.rows[selBand!].blocks.length) {
+      return;
+    }
+    _savedTc ??= tc.value.clone();
+    final r = blockRect(paper, pg, selBand!, selBlock!);
+    final s = math.min(
+      math.min(viewW * 0.95 / r.width, viewH * 0.95 / r.height),
+      3.0,
+    );
+    final sc = math.max(s, viewW / kPageW);
+    final dx = viewW / 2 - r.center.dx * sc;
+    final dy = viewH / 2 - r.center.dy * sc;
+    tc.value = _centered(sc, dx, dy);
+  }
+
+  void _restoreZoom() {
+    final m = _savedTc;
+    if (m != null) {
+      tc.value = m;
+      _savedTc = null;
+    }
+  }
+
+  /// گھسیٹ کر چھوڑنا: zone 0 اوپر نئی پٹی، 1 نیچے نئی پٹی، 2 بائیں، 3 دائیں
+  void _drop(int fb, int fi, int tb, int ti, int zone) {
+    if (fb >= pg.rows.length || tb >= pg.rows.length) return;
+    final fromBand = pg.rows[fb];
+    if (fi >= fromBand.blocks.length) return;
+    final moving = fromBand.blocks[fi];
+    final toBand = pg.rows[tb];
+    final target = toBand.blocks[ti];
+    if (identical(moving, target)) return;
+    fromBand.blocks.removeAt(fi);
+    if (fromBand.blocks.isEmpty) pg.rows.remove(fromBand);
+    if (zone <= 1) {
+      moving.wscale = 1;
+      moving.span = paper.cols;
+      final nb = Band(flex: toBand.flex, blocks: [moving]);
+      final at = pg.rows.indexOf(toBand);
+      pg.rows.insert(zone == 0 ? at : at + 1, nb);
+      normalizeBand(nb, paper.cols);
+    } else {
+      final idx = toBand.blocks.indexOf(target);
+      toBand.blocks.insert(zone == 3 ? idx : idx + 1, moving);
+      moving.wscale = 1;
+      normalizeBand(toBand, paper.cols);
+    }
+    if (fromBand.blocks.isNotEmpty) normalizeBand(fromBand, paper.cols);
+    final nbIdx = pg.rows.indexWhere((r) => r.blocks.contains(moving));
+    _mut(() {
+      selBand = nbIdx < 0 ? null : nbIdx;
+      selBlock = nbIdx < 0 ? null : pg.rows[nbIdx].blocks.indexOf(moving);
+      selMast = false;
+    });
   }
 
   void _goPage(int i) {
@@ -3481,6 +4380,37 @@ class _NewspaperScreenState extends State<NewspaperScreen>
       s += r.flex;
     }
     return s < 1 ? 6 : s;
+  }
+
+  void _addExtra(int k) {
+    final cols = paper.cols;
+    final span = math.max(1, (cols / 3).round());
+    if (k == 0) {
+      final bl = newBreaking(cols);
+      _mut(() => pg.rows.add(
+            Band(flex: math.max(2, (_sumFlex() * 0.1).round()), blocks: [bl]),
+          ));
+      return;
+    }
+    final Block bl = k == 1
+        ? newWeather(span)
+        : k == 2
+            ? newPrayer(span)
+            : k == 3
+                ? newQuote(span)
+                : k == 4
+                    ? newCartoon(span)
+                    : k == 5
+                        ? newPuzzle(span)
+                        : newNotice(span);
+    if (selBand != null && selBand! < pg.rows.length) {
+      _addHere(bl);
+      return;
+    }
+    final rest = math.max(1, cols - span);
+    _mut(() => pg.rows.add(
+          Band(flex: 3, blocks: [bl, newStory(rest, cols: 1)]),
+        ));
   }
 
   void _addAd(int k) {
@@ -3905,6 +4835,9 @@ class _NewspaperScreenState extends State<NewspaperScreen>
             gBodyFont = i;
           });
         }),
+        colorRow('لکیروں اور حاشیوں کا رنگ', paper.lineColor, (c) {
+          _mut(() => paper.lineColor = c);
+        }),
         SwitchListTile(
           dense: true,
           title: const Text('صفحہ نمبر دکھائیں'),
@@ -3979,6 +4912,29 @@ class _NewspaperScreenState extends State<NewspaperScreen>
               label: const Text('مضمون'),
               onPressed: () => _addBandAfter(newArticle(paper.cols)),
             ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Text('خاص ڈبے (اخبار والے):'),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final e in const [
+              MapEntry(0, 'فوری خبر پٹی'),
+              MapEntry(1, 'موسم'),
+              MapEntry(2, 'اوقاتِ نماز'),
+              MapEntry(3, 'اقتباس'),
+              MapEntry(4, 'کارٹون'),
+              MapEntry(5, 'پہیلی'),
+              MapEntry(6, 'اعلان'),
+            ])
+              ActionChip(
+                avatar: const Icon(Icons.star, size: 18),
+                label: Text(e.value),
+                onPressed: () => _addExtra(e.key),
+              ),
           ],
         ),
         const SizedBox(height: 12),
@@ -4057,6 +5013,19 @@ class _NewspaperScreenState extends State<NewspaperScreen>
     );
   }
 
+  Widget _zbtn(IconData ic, String tip, VoidCallback f) {
+    return Material(
+      color: Colors.white.withOpacity(0.92),
+      shape: const CircleBorder(),
+      elevation: 3,
+      child: IconButton(
+        tooltip: tip,
+        icon: Icon(ic),
+        onPressed: f,
+      ),
+    );
+  }
+
   Widget _panel() {
     if (selMast) {
       return MastEditor(
@@ -4088,6 +5057,7 @@ class _NewspaperScreenState extends State<NewspaperScreen>
         onBandMove: _moveBand,
         onBandDelete: _deleteBand,
         onAddBand: (b) => _addBandAfter(b),
+        onFocus: _focusBlock,
       );
     }
     return _pagePanel();
@@ -4130,19 +5100,22 @@ class _NewspaperScreenState extends State<NewspaperScreen>
                 child: LayoutBuilder(
                   builder: (context, cons) {
                     viewW = cons.maxWidth;
+                    viewH = cons.maxHeight;
                     if (!fitted) {
                       fitted = true;
                       WidgetsBinding.instance
                           .addPostFrameCallback((_) => _fit());
                     }
-                    return ColoredBox(
+                    return Stack(children: [
+                    Positioned.fill(child: ColoredBox(
                       color: Colors.grey.shade400,
                       child: InteractiveViewer(
                         transformationController: tc,
                         constrained: false,
                         minScale: 0.1,
                         maxScale: 5,
-                        boundaryMargin: const EdgeInsets.all(60),
+                        boundaryMargin: const EdgeInsets.all(400),
+                        onInteractionEnd: (_) => _settle(),
                         child: RepaintBoundary(
                           key: pageKey,
                           child: PaperView(
@@ -4155,10 +5128,31 @@ class _NewspaperScreenState extends State<NewspaperScreen>
                             onBlock: _select,
                             onMast: _selectMast,
                             onEmpty: _deselect,
+                            onDrop: _drop,
                           ),
                         ),
                       ),
-                    );
+                    )),
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Column(
+                        children: [
+                          _zbtn(Icons.add, 'بڑا', () => _zoomBy(1.25)),
+                          const SizedBox(height: 6),
+                          _zbtn(Icons.remove, 'چھوٹا', () => _zoomBy(0.8)),
+                          const SizedBox(height: 6),
+                          _zbtn(Icons.fit_screen, 'پورا صفحہ', _fit),
+                          const SizedBox(height: 6),
+                          _zbtn(
+                            focusZoom ? Icons.center_focus_strong : Icons.center_focus_weak,
+                            focusZoom ? 'لکھتے وقت بڑا: چالو' : 'لکھتے وقت بڑا: بند',
+                            () => setState(() => focusZoom = !focusZoom),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ]);
                   },
                 ),
               ),
