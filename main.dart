@@ -653,13 +653,17 @@ class Mast {
     this.hijri = '',
     this.weather = '',
     this.style = 1,
+    this.nameSize = 80,
+    this.subSize = 18,
+    this.emblem = -1,
+    this.emblemColor = Colors.white,
   });
 
   String name, tagline, day, date, issue, price, editor, city, address, phone;
   String hijri, weather;
-  Color color, nameColor;
-  int font, logoSide, style;
-  double height, logoSize;
+  Color color, nameColor, emblemColor;
+  int font, logoSide, style, emblem;
+  double height, logoSize, nameSize, subSize;
   Uint8List? logo;
 
   Map<String, dynamic> toJson() => {
@@ -683,6 +687,10 @@ class Mast {
         'hijri': hijri,
         'weather': weather,
         'style': style,
+        'nameSize': nameSize,
+        'subSize': subSize,
+        'emblem': emblem,
+        'emblemColor': emblemColor.value,
       };
 
   factory Mast.fromJson(Map<String, dynamic> j) => Mast(
@@ -706,6 +714,10 @@ class Mast {
         hijri: _str(j['hijri']),
         weather: _str(j['weather']),
         style: _int(j['style'], 0),
+        nameSize: _dbl(j['nameSize'], 80),
+        subSize: _dbl(j['subSize'], 18),
+        emblem: _int(j['emblem'], -1),
+        emblemColor: _col(j['emblemColor'], Colors.white),
       );
 }
 
@@ -740,7 +752,9 @@ class Block {
     this.borderColor = Colors.black,
     this.borderW = 2.5,
     this.wscale = 1.0,
-  });
+    this.photoFlex = 3,
+    List<Uint8List>? extra,
+  }) : extra = extra ?? [];
 
   String headline, subhead, body, caption, byline;
   int span, bodyCols;
@@ -753,6 +767,8 @@ class Block {
   int headFont, bodyFont; // -1 = اخبار کا عام فونٹ
   double borderW, wscale;
   Uint8List? image, authorImage;
+  int photoFlex;
+  List<Uint8List> extra;
 
   int? get hf => headFont >= 0 ? headFont : null;
   int? get bf => bodyFont >= 0 ? bodyFont : null;
@@ -788,6 +804,8 @@ class Block {
         borderColor: borderColor,
         borderW: borderW,
         wscale: wscale,
+        photoFlex: photoFlex,
+        extra: List<Uint8List>.of(extra),
       );
 
   Map<String, dynamic> toJson() => {
@@ -818,6 +836,8 @@ class Block {
         'borderColor': borderColor.value,
         'borderW': borderW,
         'wscale': wscale,
+        'photoFlex': photoFlex,
+        'extra': extra.map((e) => base64Encode(e)).toList(),
         'image': _b64(image),
         'authorImage': _b64(authorImage),
       };
@@ -850,6 +870,12 @@ class Block {
         borderColor: _col(j['borderColor'], Colors.black),
         borderW: _dbl(j['borderW'], 2.5),
         wscale: _dbl(j['wscale'], 1.0),
+        photoFlex: _int(j['photoFlex'], 3),
+        extra: ((j['extra'] as List?) ?? [])
+            .whereType<String>()
+            .where((e) => e.isNotEmpty)
+            .map((e) => base64Decode(e))
+            .toList(),
         image: _unb64(j['image']),
         authorImage: _unb64(j['authorImage']),
       );
@@ -973,6 +999,7 @@ class Paper {
     this.pageNos = true,
     this.updated = 0,
     this.lineColor = Colors.black,
+    this.pageColor = Colors.white,
   }) : news = news ?? [];
 
   String id, title;
@@ -984,7 +1011,7 @@ class Paper {
   String sizeKey;
   bool landscape, pageNos;
   int bodyFont, updated;
-  Color lineColor;
+  Color lineColor, pageColor;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -1001,6 +1028,7 @@ class Paper {
         'pageNos': pageNos,
         'updated': updated,
         'lineColor': lineColor.value,
+        'pageColor': pageColor.value,
         'pages': pages.map((e) => e.toJson()).toList(),
         'news': news.map((e) => e.toJson()).toList(),
       };
@@ -1027,6 +1055,7 @@ class Paper {
       bodyFont: _int(j['bodyFont'], 0),
       pageNos: _bool(j['pageNos'], true),
       lineColor: _col(j['lineColor'], Colors.black),
+      pageColor: _col(j['pageColor'], Colors.white),
       updated: _int(j['updated'], 0),
     );
   }
@@ -1251,6 +1280,9 @@ const List<String> kTemplateNames = [
   'کالم / ادارتی صفحہ',
   'پورے صفحے کا اشتہار',
   'خالی صفحہ',
+  'میگزین: سرورق',
+  'میگزین: فہرست',
+  'میگزین: خاص تحریر',
 ];
 
 const List<String> kSectionNames = [
@@ -1321,6 +1353,45 @@ NPage makePage(int t, Color accent, {String? section}) {
     case 3:
       return NPage(section: section ?? 'اشتہار', showMast: false, rows: [
         Band(flex: 10, blocks: [newFull(6)]),
+      ]);
+    case 5:
+      return NPage(rows: [
+        Band(flex: 9, blocks: [newFull(6)]),
+        Band(flex: 3, blocks: [
+          Block(
+            headline: 'سرورق کہانی: یہاں عنوان لکھیں',
+            subhead: 'مختصر تعارف یہاں لکھیں',
+            span: 6,
+            dark: true,
+            color: accent,
+            headAlign: 1,
+            headSize: 34,
+            bodyCols: 1,
+          ),
+        ]),
+      ]);
+    case 6:
+      return NPage(section: 'فہرست', showMast: false, rows: [
+        Band(flex: 1, blocks: [newSection(6, 'فہرست مضامین', accent)]),
+        Band(flex: 9, blocks: [
+          Block(
+            body:
+                'خاص تحریر ۔ صفحہ 4    انٹرویو ۔ صفحہ 8    افسانہ ۔ صفحہ 12    کھیل ۔ صفحہ 16    صحت ۔ صفحہ 20    خواتین ۔ صفحہ 24    بچوں کا صفحہ ۔ صفحہ 28',
+            span: 6,
+            bodyCols: 2,
+            bodySize: 18,
+            lineH: 2.4,
+          ),
+        ]),
+      ]);
+    case 7:
+      return NPage(section: 'خاص تحریر', showMast: false, rows: [
+        Band(flex: 5, blocks: [
+          newStory(6, head: 'تحریر کا عنوان', hs: 38, photo: true, cols: 2, n: 3),
+        ]),
+        Band(flex: 5, blocks: [
+          newStory(6, head: 'ذیلی عنوان', hs: 24, cols: 3, n: 6),
+        ]),
       ]);
     default:
       return NPage(rows: [
@@ -1463,7 +1534,8 @@ double blockNeed(Block b, double w, double gap) {
   if (b.photo) {
     final photoMin = iw * 0.55 + (b.caption.isNotEmpty ? 26 : 0);
     if (b.body.isNotEmpty) {
-      h += math.max(bodyH * 7 / 4, photoMin * 7 / 3);
+      final pf = b.photoFlex < 1 ? 1 : b.photoFlex;
+      h += math.max(bodyH * (pf + 4) / 4, photoMin * (pf + 4) / pf);
     } else {
       h += photoMin;
     }
@@ -1797,6 +1869,137 @@ void normalizeBand(Band band, int cols) {
   }
 }
 
+
+// ===========================================================================
+//  اخبار اور میگزین کے ڈیزائن
+// ===========================================================================
+
+class PaperDesign {
+  const PaperDesign(this.name, this.color, this.nameColor, this.font,
+      this.style, this.emblem, this.line, this.page,
+      {this.mag = false});
+  final String name;
+  final Color color, nameColor, line, page;
+  final int font, style, emblem;
+  final bool mag;
+}
+
+const Color _white = Color(0xFFFFFFFF);
+const Color _black = Color(0xFF000000);
+
+const List<PaperDesign> kDesigns = [
+  PaperDesign('کلاسک سبز', Color(0xFF1B5E20), _white, 0, 1, -1, _black, _white),
+  PaperDesign('شاہی نیلا', Color(0xFF0D47A1), _white, 4, 3, 0, Color(0xFF0D47A1), _white),
+  PaperDesign('سرخ روزنامہ', Color(0xFFB71C1C), _white, 0, 2, -1, _black, _white),
+  PaperDesign('سیاہ و سفید', _black, _white, 2, 2, -1, _black, Color(0xFFFAFAFA)),
+  PaperDesign('پرانا سنہری', Color(0xFF6D4C41), _white, 5, 1, 2, Color(0xFF4E342E), Color(0xFFFFF3D6)),
+  PaperDesign('سمندری فیروزی', Color(0xFF006064), _white, 9, 3, 3, Color(0xFF006064), _white),
+  PaperDesign('جامنی شام', Color(0xFF4A148C), _white, 6, 1, 1, Color(0xFF4A148C), Color(0xFFF6EEF9)),
+  PaperDesign('نارنجی تازہ', Color(0xFFE65100), _white, 10, 3, 8, _black, _white),
+  PaperDesign('سرمئی سادہ', Color(0xFF37474F), _white, 1, 2, -1, Color(0xFF37474F), Color(0xFFECEFF1)),
+  PaperDesign('گلابی خواتین', Color(0xFFAD1457), _white, 7, 1, 4, Color(0xFFAD1457), Color(0xFFFDEEF4)),
+  PaperDesign('سبز و کریم', Color(0xFF004D40), _white, 4, 3, 5, Color(0xFF004D40), Color(0xFFFFFBE6)),
+  PaperDesign('گہرا سرمئی', Color(0xFF212121), _white, 0, 1, 6, _black, _white),
+  PaperDesign('میگزین گلاب', Color(0xFFC2185B), _white, 8, 3, 4, Color(0xFFC2185B), _white, mag: true),
+  PaperDesign('میگزین نیلگوں', Color(0xFF0277BD), _white, 9, 1, 3, Color(0xFF0277BD), Color(0xFFF1F8FD), mag: true),
+  PaperDesign('ڈائجسٹ بھورا', Color(0xFF5D4037), _white, 5, 2, 2, Color(0xFF5D4037), Color(0xFFFFF8E7), mag: true),
+];
+
+const List<IconData> kEmblems = [
+  Icons.star,
+  Icons.nightlight_round,
+  Icons.menu_book,
+  Icons.public,
+  Icons.edit,
+  Icons.mosque,
+  Icons.account_balance,
+  Icons.flag,
+  Icons.bolt,
+  Icons.local_fire_department,
+  Icons.shield,
+  Icons.visibility,
+];
+
+const List<String> kEmblemNames = [
+  'ستارہ',
+  'ہلال',
+  'کتاب',
+  'دنیا',
+  'قلم',
+  'مسجد',
+  'عمارت',
+  'جھنڈا',
+  'بجلی',
+  'شعلہ',
+  'ڈھال',
+  'آنکھ',
+];
+
+void applyDesign(Paper p, PaperDesign d) {
+  final m = p.m;
+  m.color = d.color;
+  m.nameColor = d.nameColor;
+  m.font = d.font;
+  m.style = d.style;
+  m.emblem = d.emblem;
+  m.emblemColor = d.style == 2 ? d.color : d.nameColor;
+  p.lineColor = d.line;
+  p.pageColor = d.page;
+  for (final pg in p.pages) {
+    for (final band in pg.rows) {
+      for (final b in band.blocks) {
+        if (b.dark && b.color.value != 0xFF000000) b.color = d.color;
+      }
+    }
+  }
+}
+
+void makeMagazine(Paper p) {
+  p.pages = [
+    makePage(5, p.m.color),
+    makePage(6, p.m.color),
+    makePage(7, p.m.color),
+    makePage(7, p.m.color),
+  ];
+  p.m.name = 'ماہنامہ راہگیر';
+  p.m.height = 130;
+  p.m.tagline = '';
+  p.m.issue = 'شمارہ 1';
+  p.m.price = 'قیمت 100 روپے';
+  p.sizeKey = 'A4';
+}
+
+/// ایک ہی خبر کا الگ صفحہ (ماسٹ ہیڈ + خبر) بنانے کے لیے
+Paper singleNewsPaper(Paper src, Block blk) {
+  final b = blk.copy();
+  b.span = src.cols;
+  b.wscale = 1;
+  final innerW = kPageW - 2 * src.margin;
+  var need = b.fill ? 700.0 : blockNeed(b, innerW, src.gap) + 20;
+  if (need < 200) need = 200;
+  final head =
+      src.m.height + (src.m.tagline.isNotEmpty ? 30 : 0) + 8;
+  final pageH = 2 * src.margin + head + 4 + need;
+  return Paper(
+    id: 'single',
+    title: 'khabar',
+    m: src.m,
+    pages: [
+      NPage(rows: [Band(flex: 1, blocks: [b])]),
+    ],
+    cols: src.cols,
+    margin: src.margin,
+    gap: src.gap,
+    sizeKey: kSizeCustom,
+    customW: 100,
+    customH: 100 * pageH / kPageW,
+    pageNos: false,
+    bodyFont: src.bodyFont,
+    lineColor: src.lineColor,
+    pageColor: src.pageColor,
+  );
+}
+
 // ===========================================================================
 //  محفوظ کرنا / کھولنا (پروجیکٹ مینجمنٹ) اور ایکسپورٹ کے مددگار
 // ===========================================================================
@@ -2051,7 +2254,7 @@ class PaperView extends StatelessWidget {
         final lc = paper.lineColor;
         Widget cell = Container(
           decoration: BoxDecoration(
-            color: blk.bg,
+            color: _bgOf(blk),
             border: Border(
               top: b > 0 ? BorderSide(width: 1.2, color: lc) : BorderSide.none,
               left: i < band.blocks.length - 1
@@ -2148,7 +2351,7 @@ class PaperView extends StatelessWidget {
         child: Container(
           width: kPageW,
           height: kPageW * ratio,
-          color: Colors.white,
+          color: paper.pageColor,
           padding: EdgeInsets.all(paper.margin),
           child: Column(
             children: [
@@ -2211,6 +2414,12 @@ class PaperView extends StatelessWidget {
       ],
     );
   }
+
+  Color _bgOf(Block b) => b.bg.value == 0xFFFFFFFF ? paper.pageColor : b.bg;
+
+  Color _tcFor(Block b) =>
+      b.textColor ??
+      (_bgOf(b).computeLuminance() < 0.4 ? Colors.white : Colors.black);
 
   Widget _strip(NPage pg) {
     final m = paper.m;
@@ -2330,13 +2539,8 @@ class PaperView extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (m.logo != null && m.logoSide == 0) ...[
-                                  Image.memory(
-                                    m.logo!,
-                                    height: m.logoSize,
-                                    fit: BoxFit.contain,
-                                    cacheHeight: 400,
-                                  ),
+                                if (_hasLogo(m) && m.logoSide == 0) ...[
+                                  _logoW(m)!,
                                   const SizedBox(width: 14),
                                 ],
                                 Column(
@@ -2344,7 +2548,7 @@ class PaperView extends StatelessWidget {
                                   children: [
                                     Text(
                                       m.name,
-                                      style: nast(72,
+                                      style: nast(m.nameSize,
                                           bold: true,
                                           color: m.nameColor,
                                           height: 1.5,
@@ -2353,7 +2557,7 @@ class PaperView extends StatelessWidget {
                                     if (m.city.isNotEmpty)
                                       Text(
                                         m.city,
-                                        style: nast(18,
+                                        style: nast(m.subSize,
                                             bold: true,
                                             color: m.nameColor,
                                             height: 1.5,
@@ -2361,14 +2565,9 @@ class PaperView extends StatelessWidget {
                                       ),
                                   ],
                                 ),
-                                if (m.logo != null && m.logoSide == 1) ...[
+                                if (_hasLogo(m) && m.logoSide == 1) ...[
                                   const SizedBox(width: 14),
-                                  Image.memory(
-                                    m.logo!,
-                                    height: m.logoSize,
-                                    fit: BoxFit.contain,
-                                    cacheHeight: 400,
-                                  ),
+                                  _logoW(m)!,
                                 ],
                               ],
                             ),
@@ -2398,14 +2597,46 @@ class PaperView extends StatelessWidget {
     );
   }
 
-  Widget _ear(List<String> lines, {bool leftSide = false}) {
+  bool _hasLogo(Mast m) => m.logo != null || m.emblem >= 0;
+
+  Widget? _logoW(Mast m) {
+    if (m.logo != null) {
+      return Image.memory(m.logo!,
+          height: m.logoSize, fit: BoxFit.contain, cacheHeight: 400);
+    }
+    if (m.emblem >= 0 && m.emblem < kEmblems.length) {
+      final d = m.logoSize;
+      return Container(
+        width: d,
+        height: d,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: m.emblemColor, width: d * 0.05),
+        ),
+        child: Container(
+          margin: EdgeInsets.all(d * 0.07),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: m.emblemColor, width: d * 0.015),
+          ),
+          child: Icon(kEmblems[m.emblem], size: d * 0.55, color: m.emblemColor),
+        ),
+      );
+    }
+    return null;
+  }
+
+  Widget _ear(List<String> lines,
+      {bool leftSide = false, Color? c, bool border = true}) {
     final l = lines.where((e) => e.trim().isNotEmpty).toList();
     final m = paper.m;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        border: Border.all(width: 1.5, color: paper.lineColor),
+        border: border
+            ? Border.all(width: 1.5, color: paper.lineColor)
+            : null,
       ),
       child: Center(
         child: FittedBox(
@@ -2417,7 +2648,10 @@ class PaperView extends StatelessWidget {
                 Text(l[i],
                     textAlign: TextAlign.center,
                     style: nast(i == 0 ? 15 : 13,
-                        bold: i == 0, height: 1.7, font: m.font)),
+                        bold: i == 0,
+                        color: c ?? Colors.black,
+                        height: 1.7,
+                        font: m.font)),
             ],
           ),
         ),
@@ -2426,9 +2660,13 @@ class PaperView extends StatelessWidget {
   }
 
   Widget _realMast(Mast m) {
+    final plain = m.style == 2;
+    final band = m.style == 3;
+    final textC = plain ? m.color : m.nameColor;
+    final earC = band ? m.nameColor : Colors.black;
     final nameBox = Container(
       margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-      color: m.color,
+      color: (plain || band) ? null : m.color,
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -2437,23 +2675,21 @@ class PaperView extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (m.logo != null && m.logoSide == 0) ...[
-                  Image.memory(m.logo!,
-                      height: m.logoSize, fit: BoxFit.contain, cacheHeight: 400),
+                if (_hasLogo(m) && m.logoSide == 0) ...[
+                  _logoW(m)!,
                   const SizedBox(width: 14),
                 ],
                 Text(
                   m.name,
-                  style: nast(80,
+                  style: nast(m.nameSize,
                       bold: true,
-                      color: m.nameColor,
+                      color: textC,
                       height: 1.5,
                       font: m.font),
                 ),
-                if (m.logo != null && m.logoSide == 1) ...[
+                if (_hasLogo(m) && m.logoSide == 1) ...[
                   const SizedBox(width: 14),
-                  Image.memory(m.logo!,
-                      height: m.logoSize, fit: BoxFit.contain, cacheHeight: 400),
+                  _logoW(m)!,
                 ],
               ],
             ),
@@ -2472,18 +2708,23 @@ class PaperView extends StatelessWidget {
       child: Column(
         children: [
           Expanded(
-            child: Row(
+            child: Container(
+              color: band ? m.color : null,
+              child: Row(
               children: [
                 Expanded(
                   flex: 2,
-                  child: _ear([m.issue, m.price, m.weather]),
+                  child: _ear([m.issue, m.price, m.weather],
+                      c: earC, border: m.style == 1),
                 ),
                 Expanded(flex: 6, child: nameBox),
                 Expanded(
                   flex: 2,
-                  child: _ear(['${m.day}', m.date, m.hijri], leftSide: true),
+                  child: _ear([m.day, m.date, m.hijri],
+                      leftSide: true, c: earC, border: m.style == 1),
                 ),
               ],
+            ),
             ),
           ),
           Container(
@@ -2530,7 +2771,7 @@ class PaperView extends StatelessWidget {
 
   Widget _content(Block b) {
     if (b.fill) return _fillImage(b);
-    final tc = b.textColor ?? textColorFor(b);
+    final tc = _tcFor(b);
     final hc = b.dark ? (b.headColor ?? Colors.white) : (b.headColor ?? tc);
 
     final kids = <Widget>[];
@@ -2595,7 +2836,9 @@ class PaperView extends StatelessWidget {
         ),
       );
     }
-    if (b.photo) kids.add(Expanded(flex: 3, child: _photo(b)));
+    if (b.photo) {
+      kids.add(Expanded(flex: b.photoFlex < 1 ? 1 : b.photoFlex, child: _photo(b)));
+    }
     if (b.body.isNotEmpty) kids.add(Expanded(flex: 4, child: _bodyCols(b)));
 
     Widget inner = ClipRect(
@@ -2634,6 +2877,26 @@ class PaperView extends StatelessWidget {
         ),
       );
     }
+    if (b.extra.isNotEmpty) {
+      im = Row(
+        children: [
+          Expanded(child: im),
+          for (final e in b.extra)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 3),
+                child: Image.memory(
+                  e,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  cacheWidth: 900,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2645,7 +2908,7 @@ class PaperView extends StatelessWidget {
               b.caption,
               textAlign: TextAlign.center,
               style: nast(10.5,
-                  color: b.textColor ?? textColorFor(b), height: 1.8, font: b.bf),
+                  color: _tcFor(b), height: 1.8, font: b.bf),
             ),
           ),
       ],
@@ -2655,7 +2918,7 @@ class PaperView extends StatelessWidget {
   Widget _bodyCols(Block b) {
     final n = b.bodyCols < 1 ? 1 : b.bodyCols;
     final parts = splitWords(b.body, n);
-    final tc = b.textColor ?? textColorFor(b);
+    final tc = _tcFor(b);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2758,8 +3021,12 @@ class _MastEditorState extends State<MastEditor> {
             TextButton(onPressed: widget.onClose, child: const Text('بند کریں')),
           ],
         ),
-        chipsRow('ماسٹ ہیڈ کا انداز',
-            ['سادہ', 'اصلی اخباری (دونوں طرف خانے)'], m.style, (i) {
+        chipsRow('ماسٹ ہیڈ کا انداز', [
+          'سادہ',
+          'خانوں کے ساتھ',
+          'کلاسک (سادہ نام)',
+          'رنگین پٹی'
+        ], m.style, (i) {
           m.style = i;
           touch();
         }),
@@ -2775,6 +3042,24 @@ class _MastEditorState extends State<MastEditor> {
           m.height = v.roundToDouble();
           touch();
         }),
+        sliderRow('اخبار کے نام کا سائز', m.nameSize, 30, 150, (v) {
+          m.nameSize = v.roundToDouble();
+          touch();
+        }),
+        sliderRow('شہر / ذیلی نام کا سائز', m.subSize, 10, 44, (v) {
+          m.subSize = v.roundToDouble();
+          touch();
+        }),
+        chipsRow('تیار لوگو (نشان)', ['کوئی نہیں', ...kEmblemNames],
+            m.emblem + 1, (i) {
+          m.emblem = i - 1;
+          touch();
+        }),
+        if (m.emblem >= 0)
+          colorRow('نشان کا رنگ', m.emblemColor, (c) {
+            m.emblemColor = c;
+            touch();
+          }, colors: [Colors.white, ...kPalette]),
         sliderRow('لوگو کا سائز', m.logoSize, 30, 280, (v) {
           m.logoSize = v.roundToDouble();
           touch();
@@ -2894,6 +3179,7 @@ class BlockEditor extends StatefulWidget {
     required this.onBandDelete,
     required this.onAddBand,
     this.onFocus,
+    this.onExportNews,
   });
 
   final Block block;
@@ -2909,6 +3195,7 @@ class BlockEditor extends StatefulWidget {
   final VoidCallback onBandDelete;
   final void Function(Block) onAddBand;
   final VoidCallback? onFocus;
+  final void Function(int)? onExportNews;
 
   @override
   State<BlockEditor> createState() => _BlockEditorState();
@@ -3165,6 +3452,12 @@ class _BlockEditorState extends State<BlockEditor> {
             b.bg = c;
             touch();
           }, colors: kBgPalette),
+          colorRow('اس پٹی کے سب خانوں کا پس منظر', null, (c) {
+            for (final x in widget.band.blocks) {
+              x.bg = c;
+            }
+            touch();
+          }, colors: kBgPalette),
           SwitchListTile(
             dense: true,
             title: const Text('چوکور خانہ (بارڈر)'),
@@ -3211,6 +3504,52 @@ class _BlockEditorState extends State<BlockEditor> {
               b.caption = v;
               widget.onChanged();
             }),
+          if (!b.fill)
+            sliderRow('تصویر کا حصہ (بڑا = تصویر بڑی)', b.photoFlex.toDouble(),
+                1, 10, (v) {
+              b.photoFlex = v.round();
+              touch();
+            }),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var k = 0; k < b.extra.length; k++)
+                Stack(
+                  children: [
+                    Image.memory(b.extra[k],
+                        width: 64, height: 64, fit: BoxFit.cover, cacheWidth: 200),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      child: GestureDetector(
+                        onTap: () {
+                          b.extra.removeAt(k);
+                          touch();
+                        },
+                        child: const CircleAvatar(
+                          radius: 11,
+                          backgroundColor: Colors.red,
+                          child: Icon(Icons.close, size: 14, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              if (!b.fill)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final bytes = await pickImage();
+                    if (bytes != null) {
+                      b.extra.add(bytes);
+                      touch();
+                    }
+                  },
+                  icon: const Icon(Icons.add_photo_alternate),
+                  label: const Text('مزید تصویر شامل کریں'),
+                ),
+            ],
+          ),
           Row(
             children: [
               Expanded(
@@ -3274,6 +3613,18 @@ class _BlockEditorState extends State<BlockEditor> {
               onPressed: () => widget.onBandMove(1),
               child: const Text('پٹی نیچے'),
             ),
+            if (widget.onExportNews != null) ...[
+              FilledButton.icon(
+                onPressed: () => widget.onExportNews!(0),
+                icon: const Icon(Icons.image),
+                label: const Text('اس خبر کی JPG'),
+              ),
+              FilledButton.icon(
+                onPressed: () => widget.onExportNews!(1),
+                icon: const Icon(Icons.picture_as_pdf),
+                label: const Text('اس خبر کی PDF'),
+              ),
+            ],
             TextButton(
               onPressed: widget.onDelete,
               child: const Text('یہ حصہ حذف',
@@ -3483,16 +3834,46 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
 
   Future<void> _new() async {
     final c = TextEditingController(text: 'میرا اخبار');
+    var design = -1;
     final title = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('نیا اخبار'),
-        content: TextField(
-          controller: c,
-          textDirection: TextDirection.rtl,
-          decoration: const InputDecoration(
-            labelText: 'اخبار کا نام (فائل کا نام)',
-            border: OutlineInputBorder(),
+        title: const Text('نیا اخبار / میگزین'),
+        content: StatefulBuilder(
+          builder: (ctx, setS) => SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: c,
+                  textDirection: TextDirection.rtl,
+                  decoration: const InputDecoration(
+                    labelText: 'نام (فائل کا نام)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text('ڈیزائن چنیں:'),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('میرا محفوظ ماسٹ ہیڈ'),
+                      selected: design == -1,
+                      onSelected: (_) => setS(() => design = -1),
+                    ),
+                    for (var i = 0; i < kDesigns.length; i++)
+                      ChoiceChip(
+                        avatar: CircleAvatar(backgroundColor: kDesigns[i].color),
+                        label: Text(kDesigns[i].name),
+                        selected: design == i,
+                        onSelected: (_) => setS(() => design = i),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -3510,6 +3891,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     if (title == null) return;
     final mast = await loadMastTemplate();
     final p = makePaper(title.isEmpty ? 'میرا اخبار' : title, mast);
+    if (design >= 0) {
+      applyDesign(p, kDesigns[design]);
+      if (kDesigns[design].mag) makeMagazine(p);
+      applyDesign(p, kDesigns[design]);
+    }
     await saveProject(p);
     if (!mounted) return;
     await _open(p);
@@ -4382,6 +4768,74 @@ class _NewspaperScreenState extends State<NewspaperScreen>
     return s < 1 ? 6 : s;
   }
 
+  Future<void> _exportNews(int type) async {
+    if (selBand == null ||
+        selBlock == null ||
+        selBand! >= pg.rows.length ||
+        selBlock! >= pg.rows[selBand!].blocks.length) {
+      return;
+    }
+    final blk = pg.rows[selBand!].blocks[selBlock!];
+    final tmp = singleNewsPaper(paper, blk);
+    await ensureFonts(paper);
+    if (!mounted) return;
+    final key = GlobalKey();
+    final entry = OverlayEntry(
+      builder: (_) => Positioned(
+        left: -6000,
+        top: 0,
+        child: Material(
+          type: MaterialType.transparency,
+          child: RepaintBoundary(
+            key: key,
+            child: PaperView(
+              paper: tmp,
+              pageIndex: 0,
+              selBand: null,
+              selBlock: null,
+              selMast: false,
+              export: true,
+              onBlock: (a, b) {},
+              onMast: () {},
+              onEmpty: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    setState(() => exporting = true);
+    Overlay.of(context).insert(entry);
+    Uint8List? out;
+    try {
+      await GoogleFonts.pendingFonts();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await WidgetsBinding.instance.endOfFrame;
+      out = await captureBoundary(key,
+          pixelRatio: 2.0, jpg: true, quality: 92);
+    } catch (_) {
+      out = null;
+    }
+    entry.remove();
+    if (!mounted) return;
+    setState(() => exporting = false);
+    if (out == null) {
+      toast(context, 'خبر تیار نہیں ہو سکی، دوبارہ کوشش کریں');
+      return;
+    }
+    final data = out;
+    if (type == 0) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ImagesScreen(imgs: [data], ext: 'jpg')),
+      );
+    } else {
+      final f = paperFormat(tmp);
+      final fmt = PdfPageFormat(595, 595 * f.height / f.width);
+      openPreview(context, 'khabar.pdf',
+          () => imagesToPdf([data], fmt, contain: false));
+    }
+  }
+
   void _addExtra(int k) {
     final cols = paper.cols;
     final span = math.max(1, (cols / 3).round());
@@ -4915,6 +5369,33 @@ class _NewspaperScreenState extends State<NewspaperScreen>
           ],
         ),
         const SizedBox(height: 12),
+        const Text('اخبار کا ڈیزائن بدلیں (رنگ، ماسٹ ہیڈ، پس منظر):'),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final d in kDesigns)
+              ActionChip(
+                avatar: CircleAvatar(backgroundColor: d.color),
+                label: Text(d.name),
+                onPressed: () => _mut(() => applyDesign(paper, d)),
+              ),
+          ],
+        ),
+        colorRow('پورے اخبار کے صفحے کا رنگ', paper.pageColor, (c) {
+          _mut(() => paper.pageColor = c);
+        }, colors: kBgPalette),
+        colorRow('اس صفحے کے سب خانوں کا پس منظر', null, (c) {
+          _mut(() {
+            for (final r in pg.rows) {
+              for (final b in r.blocks) {
+                b.bg = c;
+              }
+            }
+          });
+        }, colors: kBgPalette),
+        const SizedBox(height: 8),
         const Text('خاص ڈبے (اخبار والے):'),
         const SizedBox(height: 6),
         Wrap(
@@ -5058,6 +5539,7 @@ class _NewspaperScreenState extends State<NewspaperScreen>
         onBandDelete: _deleteBand,
         onAddBand: (b) => _addBandAfter(b),
         onFocus: _focusBlock,
+        onExportNews: _exportNews,
       );
     }
     return _pagePanel();
