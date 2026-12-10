@@ -1,5 +1,8 @@
 name: Build APK
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -29,7 +32,7 @@ jobs:
           mkdir -p lib
           cp /tmp/main.dart lib/main.dart
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          sed -i 's|android:label="[^"]*"|android:label="राहगीर PDF क्रिएटर"|' android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:label="[^"]*"|android:label="RAHGEER PDF Creator"|' android/app/src/main/AndroidManifest.xml
 
       - name: Add Maven mirror and disable lint
         run: |
@@ -45,13 +48,25 @@ jobs:
             printf '\nandroid {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
           fi
 
+      - name: App icon
+        run: |
+          mkdir -p assets
+          if [ -f icon.png ]; then
+            cp icon.png assets/icon.png
+            dart pub add --dev flutter_launcher_icons || true
+            printf 'flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: "assets/icon.png"\n  min_sdk_android: 21\n' > flutter_launcher_icons.yaml
+            dart run flutter_launcher_icons || echo "icon step skipped"
+          else
+            sed -i '/assets:/d;/assets\/icon.png/d' pubspec.yaml
+          fi
+
       - run: flutter pub get
 
       - name: Build APK (arm64 only, 3 tries)
         run: |
           ok=0
           for i in 1 2 3; do
-            if flutter build apk --release --target-platform android-arm64; then
+            if flutter build apk --release --target-platform android-arm64 --dart-define=BUILD_NUMBER=${{ github.run_number }}; then
               ok=1
               break
             fi
@@ -64,3 +79,10 @@ jobs:
         with:
           name: rahgir-pdf-creator-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish release (for in-app update)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk rahgir-pdf-creator.apk
+          gh release create "build-${{ github.run_number }}" rahgir-pdf-creator.apk --title "Build ${{ github.run_number }}" --notes "New version" --latest
