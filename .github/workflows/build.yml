@@ -31,35 +31,34 @@ jobs:
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
           sed -i 's|android:label="[^"]*"|android:label="राहगीर PDF क्रिएटर"|' android/app/src/main/AndroidManifest.xml
 
-      - name: Add Google Maven mirror
+      - name: Add Maven mirror and disable lint
         run: |
           MIRROR='maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
           for f in android/settings.gradle.kts android/build.gradle.kts; do
             if [ -f "$f" ]; then
-              sed -i "0,/repositories {/s|repositories {|repositories {\n        $MIRROR|" "$f"
+              sed -i "s|google()|$MIRROR\n        google()|" "$f"
             fi
           done
-
-      - name: Turn off Android lint
-        run: |
-          for f in android/app/build.gradle.kts android/app/build.gradle; do
-            if [ -f "$f" ]; then
-              sed -i '0,/android {/s|android {|android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }|' "$f"
-              echo "--- $f ---"
-              head -40 "$f"
-            fi
-          done
+          if [ -f android/app/build.gradle.kts ]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            printf '\nandroid {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
+          fi
 
       - run: flutter pub get
 
-      - name: Build APK (2 tries)
+      - name: Build APK (arm64 only, 3 tries)
         run: |
-          for i in 1 2; do
-            flutter build apk --release && exit 0
-            echo "try $i failed, waiting 1 minute"
-            sleep 60
+          ok=0
+          for i in 1 2 3; do
+            if flutter build apk --release --target-platform android-arm64; then
+              ok=1
+              break
+            fi
+            echo "Build failed, retrying in 30 seconds..."
+            sleep 30
           done
-          exit 1
+          [ "$ok" = "1" ]
 
       - uses: actions/upload-artifact@v4
         with:
