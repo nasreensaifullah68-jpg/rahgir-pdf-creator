@@ -4610,6 +4610,11 @@ class _NewspaperScreenState extends State<NewspaperScreen>
     tc.value = _centered(sc, t.x, t.y);
   }
 
+  void _fitWidth() {
+    _savedTc = null;
+    tc.value = _centered(viewW / kPageW, 0, 0);
+  }
+
   void _fit() {
     final s = math.min(viewW / kPageW, viewH / _pageH);
     _savedTc = null;
@@ -5586,7 +5591,7 @@ class _NewspaperScreenState extends State<NewspaperScreen>
                     if (!fitted) {
                       fitted = true;
                       WidgetsBinding.instance
-                          .addPostFrameCallback((_) => _fit());
+                          .addPostFrameCallback((_) => _fitWidth());
                     }
                     return Stack(children: [
                     Positioned.fill(child: ColoredBox(
@@ -5625,6 +5630,8 @@ class _NewspaperScreenState extends State<NewspaperScreen>
                           _zbtn(Icons.remove, 'چھوٹا', () => _zoomBy(0.8)),
                           const SizedBox(height: 6),
                           _zbtn(Icons.fit_screen, 'پورا صفحہ', _fit),
+                          const SizedBox(height: 6),
+                          _zbtn(Icons.swap_horiz, 'چوڑائی کے برابر', _fitWidth),
                           const SizedBox(height: 6),
                           _zbtn(
                             focusZoom ? Icons.center_focus_strong : Icons.center_focus_weak,
