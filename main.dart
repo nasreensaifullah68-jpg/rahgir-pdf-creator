@@ -2309,6 +2309,264 @@ Paper singleNewsPaper(Paper src, Block blk) {
   );
 }
 
+
+// ===========================================================================
+//  تین مکمل اشاعتی نمونے (کلاسیکل، جدید پروفیشنل، اداریاتی و تحقیقی)
+// ===========================================================================
+
+const List<String> kEditionNames = [
+  'کلاسیکل اردو روزنامہ (8 صفحات)',
+  'جدید پروفیشنل اخبار (10 صفحات)',
+  'اداریاتی و تحقیقی اخبار (8 صفحات)',
+];
+
+Block _author(int span, String head, Color c) {
+  final b = newAuthor(span);
+  b.headline = head;
+  b.color = c;
+  return b;
+}
+
+Block _research(int span, Color accent) {
+  return Block(
+    headline: 'تحقیقی رپورٹ: عنوان یہاں لکھیں',
+    subhead: 'ماخذ: ______   |   حوالہ / لنک: ______   |   تصدیق کی حیثیت: زیرِ جائزہ',
+    body: filler(4),
+    span: span,
+    bodyCols: span >= 3 ? 2 : 1,
+    headSize: 26,
+    boxed: true,
+    borderColor: accent,
+    borderW: 1.8,
+  );
+}
+
+/// اندرونی صفحہ: v 0 کلاسیکل، 1 جدید (کارڈ)، 2 تجزیاتی
+NPage _secPage(String title, Color accent, int v, {Color? card}) {
+  Block st(int span,
+      {String h = 'خبر کی سرخی یہاں لکھیں',
+      double hs = 22,
+      bool photo = false,
+      int cols = 1,
+      int n = 3}) {
+    final b = newStory(span, head: h, hs: hs, photo: photo, cols: cols, n: n);
+    if (card != null) {
+      b.bg = card;
+      b.boxed = true;
+      b.borderColor = accent;
+      b.borderW = 1.5;
+    }
+    return b;
+  }
+
+  if (v == 1) {
+    return NPage(section: title, showMast: false, rows: [
+      Band(flex: 1, blocks: [newSection(6, title, accent)]),
+      Band(flex: 5, blocks: [
+        st(6, h: 'خصوصی رپورٹ: نمایاں سرخی', hs: 44, photo: true, cols: 3, n: 5),
+      ]),
+      Band(flex: 3, blocks: [
+        st(2, photo: true),
+        st(2, photo: true),
+        st(2, photo: true),
+      ]),
+      Band(flex: 3, blocks: [st(3), st(3)]),
+    ]);
+  }
+  if (v == 2) {
+    return NPage(section: title, showMast: false, rows: [
+      Band(flex: 1, blocks: [newSection(6, title, accent)]),
+      Band(flex: 5, blocks: [newArticle(3), newArticle(3)]),
+      Band(flex: 5, blocks: [newArticle(2), newArticle(2), newArticle(2)]),
+    ]);
+  }
+  return NPage(section: title, showMast: false, rows: [
+    Band(flex: 1, blocks: [newSection(6, title, accent)]),
+    Band(flex: 5, blocks: [
+      st(4, h: 'اس صفحے کی بڑی خبر', hs: 36, photo: true, cols: 2, n: 5),
+      st(2, hs: 22, n: 5),
+    ]),
+    Band(flex: 3, blocks: [st(2, hs: 20), st(2, hs: 20), st(2, hs: 20)]),
+    Band(flex: 3, blocks: [st(3, photo: true, hs: 20), st(3, hs: 20)]),
+  ]);
+}
+
+void applyEdition(Paper p, int kind) {
+  final m = p.m;
+  m.date = todayText();
+  m.day = todayDay();
+  p.cols = 6;
+  final pages = <NPage>[];
+  if (kind == 0) {
+    const accent = Color(0xFF0D47A1);
+    m.color = accent;
+    m.nameColor = accent;
+    m.font = 0;
+    m.style = 2;
+    m.emblem = -1;
+    m.tagline = 'RAHGEER — اردو کا باوقار روزنامہ';
+    m.height = 150;
+    p.pageColor = _white;
+    p.lineColor = _black;
+    pages.add(NPage(rows: [
+      Band(flex: 1, blocks: [
+        newSection(2, 'قومی خبریں', accent),
+        newSection(2, 'بین الاقوامی خبریں', accent),
+        newSection(2, 'کھیل و ادب', accent),
+      ]),
+      Band(flex: 7, blocks: [
+        newStory(4, head: 'مرکزی خبر کی بڑی سرخی', hs: 56, photo: true, cols: 2, n: 6),
+        newStory(2, head: 'مختصر خبریں', hs: 22, n: 6)..boxed = true,
+      ]),
+      Band(flex: 4, blocks: [
+        newStory(2, hs: 24, photo: true, n: 3),
+        newStory(2, hs: 24, n: 3),
+        newStory(2, hs: 24, photo: true, n: 3),
+      ]),
+    ]));
+    pages.add(NPage(section: 'اداریہ اور کالم', showMast: false, rows: [
+      Band(flex: 1, blocks: [newSection(6, 'اداریہ اور کالم', accent)]),
+      Band(flex: 6, blocks: [newEditorial(4), newAuthor(2)]),
+      Band(flex: 4, blocks: [newAuthor(2), newAuthor(2), newAuthor(2)]),
+    ]));
+    for (final t in const [
+      'قومی خبریں',
+      'بین الاقوامی خبریں',
+      'مقامی و علاقائی خبریں',
+      'تعلیم و معاشرہ',
+      'کاروبار و معیشت',
+      'کھیل اور ادب',
+    ]) {
+      pages.add(_secPage(t, accent, 0));
+    }
+  } else if (kind == 1) {
+    const accent = Color(0xFF1B5E20);
+    m.color = accent;
+    m.nameColor = _white;
+    m.font = 0;
+    m.style = 3;
+    m.emblem = -1;
+    m.tagline = 'RAHGEER — جدید، تیز، باخبر';
+    m.height = 150;
+    p.pageColor = const Color(0xFFF6F8F6);
+    p.lineColor = const Color(0xFFB0BEC5);
+    const card = Color(0xFFE8F5E9);
+    pages.add(NPage(rows: [
+      Band(flex: 2, blocks: [newBreaking(6)]),
+      Band(flex: 1, blocks: [
+        newSection(2, 'قومی', const Color(0xFF1B5E20)),
+        newSection(2, 'عالمی', const Color(0xFF283593)),
+        newSection(2, 'کھیل', const Color(0xFFE65100)),
+      ]),
+      Band(flex: 7, blocks: [
+        newStory(4, head: 'مرکزی خبر کی نمایاں سرخی', hs: 52, photo: true, cols: 2, n: 5)
+          ..bg = card
+          ..boxed = true
+          ..borderColor = accent,
+        newStory(2, head: 'سائیڈ پینل: مختصر خبریں', hs: 22, n: 6)
+          ..bg = Colors.white
+          ..boxed = true
+          ..borderColor = accent,
+      ]),
+      Band(flex: 4, blocks: [
+        newStory(2, hs: 22, photo: true, n: 2)..bg = const Color(0xFFE8F5E9),
+        newStory(2, hs: 22, photo: true, n: 2)..bg = const Color(0xFFFFF8E1),
+        newStory(2, hs: 22, photo: true, n: 2)..bg = const Color(0xFFE3F2FD),
+      ]),
+    ]));
+    const names = [
+      'قومی خبریں',
+      'عالمی خبریں',
+      'سیاست و حکومت',
+      'تعلیم و تحقیق',
+      'کاروبار و معیشت',
+      'صحت و سائنس',
+      'اسلامی معلومات',
+      'کھیل و تفریح',
+      'ادبی و سماجی مضامین',
+    ];
+    const cols = [
+      Color(0xFF1B5E20),
+      Color(0xFF283593),
+      Color(0xFF455A64),
+      Color(0xFF6A1B9A),
+      Color(0xFF00695C),
+      Color(0xFF00838F),
+      Color(0xFF2E7D32),
+      Color(0xFFE65100),
+      Color(0xFFC62828),
+    ];
+    for (var i = 0; i < names.length; i++) {
+      pages.add(_secPage(names[i], cols[i], 1, card: _white));
+    }
+  } else {
+    const blue = Color(0xFF1A237E);
+    const maroon = Color(0xFF7B1F2B);
+    m.color = blue;
+    m.nameColor = _white;
+    m.font = 2;
+    m.style = 1;
+    m.emblem = -1;
+    m.tagline = 'RAHGEER — سنجیدہ صحافت، تجزیہ اور تحقیق';
+    m.height = 150;
+    p.pageColor = const Color(0xFFFFF9EC);
+    p.lineColor = blue;
+    pages.add(NPage(rows: [
+      Band(flex: 1, blocks: [newSection(6, 'اہم ترین خبریں', maroon)]),
+      Band(flex: 6, blocks: [
+        newStory(4, head: 'نمایاں مرکزی سرخی', hs: 46, photo: true, cols: 2, n: 5),
+        newEditorial(2)
+          ..headline = 'اداریہ: تعارف'
+          ..color = maroon
+          ..body = filler(2),
+      ]),
+      Band(flex: 4, blocks: [
+        _research(3, blue),
+        newStory(3, head: 'دن کے اہم واقعات', hs: 24, n: 4)
+          ..boxed = true
+          ..borderColor = maroon,
+      ]),
+    ]));
+    pages.add(NPage(section: 'اداریہ', showMast: false, rows: [
+      Band(flex: 1, blocks: [newSection(6, 'اداریہ', maroon)]),
+      Band(flex: 7, blocks: [
+        newStory(4, head: 'اداریہ: سنجیدہ عنوان', hs: 40, cols: 2, n: 8),
+        newArticle(2),
+      ]),
+      Band(flex: 3, blocks: [newAuthor(3), newAuthor(3)]),
+    ]));
+    pages.add(_secPage('قومی تجزیہ', blue, 2));
+    pages.add(_secPage('عالمی تجزیہ', blue, 2));
+    pages.add(NPage(section: 'تحقیقی رپورٹس', showMast: false, rows: [
+      Band(flex: 1, blocks: [newSection(6, 'تحقیقی رپورٹس', maroon)]),
+      Band(flex: 5, blocks: [_research(3, blue), _research(3, blue)]),
+      Band(flex: 5, blocks: [_research(3, maroon), _research(3, maroon)]),
+    ]));
+    const colNames = [
+      'حرفِ حق',
+      'آئینۂ حالات',
+      'منظرنامہ',
+      'زاویۂ نظر',
+      'قومی مکالمہ',
+      'معیشت نامہ',
+      'سماجی شعور',
+      'دین و دانش',
+    ];
+    pages.add(NPage(section: 'مستقل کالم', showMast: false, rows: [
+      Band(flex: 1, blocks: [newSection(6, 'مستقل کالم', maroon)]),
+      Band(flex: 5, blocks: [
+        for (var i = 0; i < 4; i++) _author(2, colNames[i], blue),
+      ]),
+      Band(flex: 5, blocks: [
+        for (var i = 4; i < 8; i++) _author(2, colNames[i], maroon),
+      ]),
+    ]));
+    pages.add(_secPage('ادب و ثقافت', blue, 2));
+    pages.add(_secPage('خصوصی مضامین', maroon, 2));
+  }
+  p.pages = pages;
+}
+
 // ===========================================================================
 //  محفوظ کرنا / کھولنا (پروجیکٹ مینجمنٹ) اور ایکسپورٹ کے مددگار
 // ===========================================================================
@@ -3489,6 +3747,7 @@ class BlockEditor extends StatefulWidget {
     required this.onAddBand,
     this.onFocus,
     this.onExportNews,
+    this.onCopyTo,
   });
 
   final Block block;
@@ -3505,6 +3764,7 @@ class BlockEditor extends StatefulWidget {
   final void Function(Block) onAddBand;
   final VoidCallback? onFocus;
   final void Function(int)? onExportNews;
+  final VoidCallback? onCopyTo;
 
   @override
   State<BlockEditor> createState() => _BlockEditorState();
@@ -3921,6 +4181,12 @@ class _BlockEditorState extends State<BlockEditor> {
               onPressed: () => widget.onBandMove(1),
               child: const Text('پٹی نیچے'),
             ),
+            if (widget.onCopyTo != null)
+              OutlinedButton.icon(
+                onPressed: widget.onCopyTo,
+                icon: const Icon(Icons.copy_all),
+                label: const Text('دوسرے صفحے پر نقل بھیجیں'),
+              ),
             if (widget.onExportNews != null) ...[
               FilledButton.icon(
                 onPressed: () => widget.onExportNews!(0),
@@ -4243,6 +4509,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   Future<void> _new() async {
     final c = TextEditingController(text: 'میرا اخبار');
     var design = -1;
+    var edition = -1;
     final title = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -4262,7 +4529,20 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text('ڈیزائن چنیں:'),
+                const Text('مکمل شمارہ نمونہ (اختیاری):'),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (var k = 0; k < kEditionNames.length; k++)
+                      ChoiceChip(
+                        label: Text(kEditionNames[k]),
+                        selected: edition == k,
+                        onSelected: (v) => setS(() => edition = v ? k : -1),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text('رنگوں کا ڈیزائن چنیں:'),
                 Wrap(
                   spacing: 6,
                   children: [
@@ -4299,7 +4579,9 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     if (title == null) return;
     final mast = await loadMastTemplate();
     final p = makePaper(title.isEmpty ? 'میرا اخبار' : title, mast);
-    if (design >= 0) {
+    if (edition >= 0) {
+      applyEdition(p, edition);
+    } else if (design >= 0) {
       applyDesign(p, kDesigns[design]);
       if (kDesigns[design].mag) makeMagazine(p);
       applyDesign(p, kDesigns[design]);
@@ -5181,6 +5463,60 @@ class _NewspaperScreenState extends State<NewspaperScreen>
     return s < 1 ? 6 : s;
   }
 
+  Future<void> _copyToPage() async {
+    if (selBand == null ||
+        selBlock == null ||
+        selBand! >= pg.rows.length ||
+        selBlock! >= pg.rows[selBand!].blocks.length) {
+      return;
+    }
+    final blk = pg.rows[selBand!].blocks[selBlock!];
+    final to = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('کس صفحے پر نقل بھیجیں؟'),
+        children: [
+          for (var i = 0; i < paper.pages.length; i++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, i),
+              child: Text('صفحہ ${i + 1}  ${paper.pages[i].section}'),
+            ),
+        ],
+      ),
+    );
+    if (to == null) return;
+    final c = blk.copy();
+    c.span = paper.cols;
+    c.wscale = 1;
+    _mut(() => paper.pages[to].rows.add(Band(flex: 3, blocks: [c])));
+    if (mounted) toast(context, 'خبر صفحہ ${to + 1} پر شامل ہو گئی');
+  }
+
+  Future<void> _applyEditionUI(int k) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('پورا شمارہ بدلیں؟'),
+        content: Text(
+            '"${kEditionNames[k]}" کے مطابق تمام صفحات نئے بن جائیں گے۔ موجودہ صفحات مٹ جائیں گے۔'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('نہیں'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('ہاں، بنائیں'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => applyEdition(paper, k));
+    _dirty();
+    _goPage(0);
+  }
+
   Future<void> _exportNews(int type) async {
     if (selBand == null ||
         selBlock == null ||
@@ -5782,6 +6118,21 @@ class _NewspaperScreenState extends State<NewspaperScreen>
           ],
         ),
         const SizedBox(height: 12),
+        const Text('مکمل شمارہ نمونے کے مطابق بنائیں:'),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (var k = 0; k < kEditionNames.length; k++)
+              ActionChip(
+                avatar: const Icon(Icons.auto_awesome, size: 18),
+                label: Text(kEditionNames[k]),
+                onPressed: () => _applyEditionUI(k),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
         const Text('اخبار کا ڈیزائن بدلیں (رنگ، ماسٹ ہیڈ، پس منظر):'),
         const SizedBox(height: 6),
         Wrap(
@@ -5953,6 +6304,7 @@ class _NewspaperScreenState extends State<NewspaperScreen>
         onAddBand: (b) => _addBandAfter(b),
         onFocus: _focusBlock,
         onExportNews: _exportNews,
+        onCopyTo: _copyToPage,
       );
     }
     return _pagePanel();
