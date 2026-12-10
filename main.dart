@@ -16,6 +16,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 // ---------------------------------------------------------------------------
 //  راہگیر پی ڈی ایف کری ایٹر  (ورژن 3)
@@ -56,8 +57,10 @@ class RahgirApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    const pad = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
     return MaterialApp(
-      title: 'راہگیر پی ڈی ایف کری ایٹر',
+      title: 'RAHGEER PDF Creator',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorSchemeSeed: kGreen,
@@ -69,12 +72,182 @@ class RahgirApp extends StatelessWidget {
           backgroundColor: kGreen,
           foregroundColor: Colors.white,
         ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(shape: shape, padding: pad),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(shape: shape, padding: pad),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(shape: shape),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
       ),
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox.shrink(),
+        child: UpdateGate(child: child ?? const SizedBox.shrink()),
       ),
       home: const HomeScreen(),
+    );
+  }
+}
+
+// ===========================================================================
+//  اپڈیٹ کی جانچ (نیا ورژن آئے تو پوری اسکرین پر اپڈیٹ لازمی)
+// ===========================================================================
+
+const int kBuild = int.fromEnvironment('BUILD_NUMBER', defaultValue: 0);
+const String kRepo = 'nasreensaifullah68-jpg/rahgir-pdf-creator';
+
+class UpdateInfo {
+  UpdateInfo(this.build, this.url, this.notes);
+  final int build;
+  final String url, notes;
+}
+
+Future<UpdateInfo?> checkUpdate() async {
+  if (kBuild <= 0) return null;
+  final c = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+  try {
+    final req = await c.getUrl(
+      Uri.parse('https://api.github.com/repos/$kRepo/releases/latest'),
+    );
+    req.headers.set('User-Agent', 'rahgir-app');
+    req.headers.set('Accept', 'application/vnd.github+json');
+    final res = await req.close().timeout(const Duration(seconds: 8));
+    if (res.statusCode != 200) return null;
+    final body = await res.transform(utf8.decoder).join();
+    final j = jsonDecode(body) as Map<String, dynamic>;
+    final tag = (j['tag_name'] ?? '').toString();
+    final n = int.tryParse(tag.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    var url = (j['html_url'] ?? '').toString();
+    final assets = j['assets'];
+    if (assets is List && assets.isNotEmpty) {
+      final u = (assets.first as Map)['browser_download_url'];
+      if (u is String && u.isNotEmpty) url = u;
+    }
+    if (n > kBuild) return UpdateInfo(n, url, (j['body'] ?? '').toString());
+  } catch (_) {
+    // انٹرنیٹ نہ ہو تو ایپ معمول کے مطابق چلے
+  } finally {
+    c.close(force: true);
+  }
+  return null;
+}
+
+class UpdateGate extends StatefulWidget {
+  const UpdateGate({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<UpdateGate> createState() => _UpdateGateState();
+}
+
+class _UpdateGateState extends State<UpdateGate> {
+  UpdateInfo? info;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final r = await checkUpdate();
+    if (mounted && r != null) setState(() => info = r);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        widget.child,
+        if (info != null)
+          Positioned.fill(
+            child: UpdateScreen(info: info!, onRecheck: _check),
+          ),
+      ],
+    );
+  }
+}
+
+class UpdateScreen extends StatelessWidget {
+  const UpdateScreen({super.key, required this.info, required this.onRecheck});
+  final UpdateInfo info;
+  final VoidCallback onRecheck;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF062B0E), Color(0xFF1B5E20)],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.system_update, color: Colors.white, size: 90),
+                const SizedBox(height: 20),
+                const Text(
+                  'نیا ورژن دستیاب ہے',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'نسخہ ${info.build}',
+                  style: const TextStyle(color: Colors.amber, fontSize: 20),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'ایپ استعمال کرنے سے پہلے اسے اپڈیٹ کرنا ضروری ہے۔ نیچے والے بٹن سے فائل ڈاؤن لوڈ کریں، پھر اسے کھول کر انسٹال کر لیں۔',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 16, height: 1.9),
+                ),
+                const SizedBox(height: 30),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.amber,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 30, vertical: 16),
+                  ),
+                  onPressed: () async {
+                    try {
+                      await launchUrl(
+                        Uri.parse(info.url),
+                        mode: LaunchMode.externalApplication,
+                      );
+                    } catch (_) {
+                      if (context.mounted) {
+                        toast(context, 'لنک کھل نہیں سکا');
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.download),
+                  label: const Text('ابھی اپڈیٹ کریں',
+                      style: TextStyle(fontSize: 20)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -518,6 +691,65 @@ Widget colorRow(String label, Color? current, ValueChanged<Color> onPick,
           ),
         ],
       ),
+    );
+  });
+}
+
+Widget fontRow(String label, int current, ValueChanged<int> onPick,
+    {bool allowDefault = false}) {
+  return Builder(builder: (context) {
+    final hasFont = current >= 0 && current < kFontNames.length;
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text(label),
+      subtitle: Text(
+        hasFont ? kFontNames[current] : 'عام (اخبار والا فونٹ)',
+        style: hasFont
+            ? fontStyle(current, 18, FontWeight.normal, Colors.black87, 1.8)
+            : null,
+      ),
+      trailing: const Icon(Icons.font_download),
+      onTap: () async {
+        final r = await showModalBottomSheet<int>(
+          context: context,
+          isScrollControlled: true,
+          builder: (ctx) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text('فونٹ چنیں',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+                if (allowDefault)
+                  ListTile(
+                    title: const Text('عام (اخبار والا فونٹ)'),
+                    selected: current < 0,
+                    onTap: () => Navigator.pop(ctx, -1),
+                  ),
+                for (var i = 0; i < kFontNames.length; i++)
+                  ListTile(
+                    selected: current == i,
+                    title: Text(
+                      'اخبار راہگیر کی سرخی',
+                      style: fontStyle(
+                          i, 22, FontWeight.bold, Colors.black87, 1.9),
+                    ),
+                    subtitle: Text(kFontNames[i]),
+                    trailing: current == i
+                        ? const Icon(Icons.check_circle, color: kGreen)
+                        : null,
+                    onTap: () => Navigator.pop(ctx, i),
+                  ),
+              ],
+            ),
+          ),
+        );
+        if (r != null) onPick(r);
+      },
     );
   });
 }
@@ -1283,6 +1515,13 @@ const List<String> kTemplateNames = [
   'میگزین: سرورق',
   'میگزین: فہرست',
   'میگزین: خاص تحریر',
+  'ایک بڑی خبر (جلی سرخی)',
+  'تصویری صفحہ',
+  'کھیل کا صفحہ',
+  'کالم نگاروں کا صفحہ',
+  'خبرنامہ (مختصر خبریں)',
+  'چھوٹے اشتہارات کا صفحہ',
+  'خواتین و بچوں کا صفحہ',
 ];
 
 const List<String> kSectionNames = [
@@ -1392,6 +1631,68 @@ NPage makePage(int t, Color accent, {String? section}) {
         Band(flex: 5, blocks: [
           newStory(6, head: 'ذیلی عنوان', hs: 24, cols: 3, n: 6),
         ]),
+      ]);
+    case 8:
+      return NPage(rows: [
+        Band(flex: 6, blocks: [
+          newStory(6, head: 'سب سے بڑی خبر کی جلی سرخی', hs: 64, photo: true, cols: 3, n: 5),
+        ]),
+        Band(flex: 4, blocks: [
+          newStory(2, hs: 24, n: 3),
+          newStory(2, hs: 24, n: 3),
+          newStory(2, hs: 24, n: 3),
+        ]),
+      ]);
+    case 9:
+      return NPage(rows: [
+        Band(flex: 8, blocks: [newFull(6)]),
+        Band(flex: 2, blocks: [
+          newStory(6, head: 'تصویر کی کہانی', hs: 30, cols: 3, n: 2),
+        ]),
+      ]);
+    case 10:
+      return NPage(section: 'کھیل', showMast: false, rows: [
+        Band(flex: 1, blocks: [newSection(6, 'کھیل', accent)]),
+        Band(flex: 5, blocks: [
+          newStory(4, head: 'کھیل کی نمایاں خبر', hs: 36, photo: true, cols: 2, n: 4),
+          newStory(2, hs: 22, n: 4),
+        ]),
+        Band(flex: 4, blocks: [
+          newStory(2, hs: 20, photo: true, n: 2),
+          newStory(2, hs: 20, photo: true, n: 2),
+          newStory(2, hs: 20, photo: true, n: 2),
+        ]),
+      ]);
+    case 11:
+      return NPage(section: 'کالم', showMast: false, rows: [
+        Band(flex: 1, blocks: [newSection(6, 'کالم', accent)]),
+        Band(flex: 5, blocks: [newAuthor(2), newAuthor(2), newAuthor(2)]),
+        Band(flex: 5, blocks: [newAuthor(2), newAuthor(2), newAuthor(2)]),
+      ]);
+    case 12:
+      return NPage(section: 'خبرنامہ', showMast: false, rows: [
+        Band(flex: 1, blocks: [newSection(6, 'خبرنامہ', accent)]),
+        for (var r = 0; r < 3; r++)
+          Band(flex: 3, blocks: [
+            newStory(2, hs: 18, n: 2),
+            newStory(2, hs: 18, n: 2),
+            newStory(2, hs: 18, n: 2),
+          ]),
+      ]);
+    case 13:
+      return NPage(section: 'اشتہارات', showMast: false, rows: [
+        Band(flex: 1, blocks: [newSection(6, 'اشتہارات', accent)]),
+        for (var r = 0; r < 3; r++)
+          Band(flex: 3, blocks: [newAd(2), newAd(2), newAd(2)]),
+      ]);
+    case 14:
+      return NPage(section: 'خواتین و بچے', showMast: false, rows: [
+        Band(flex: 1, blocks: [newSection(6, 'خواتین و بچے', accent)]),
+        Band(flex: 5, blocks: [
+          newStory(3, head: 'گھر داری کی بات', hs: 28, photo: true, cols: 1, n: 3),
+          newStory(3, head: 'بچوں کا کونا', hs: 28, photo: true, cols: 1, n: 3),
+        ]),
+        Band(flex: 4, blocks: [newPuzzle(2), newQuote(2), newWeather(2)]),
       ]);
     default:
       return NPage(rows: [
@@ -1900,6 +2201,14 @@ const List<PaperDesign> kDesigns = [
   PaperDesign('گلابی خواتین', Color(0xFFAD1457), _white, 7, 1, 4, Color(0xFFAD1457), Color(0xFFFDEEF4)),
   PaperDesign('سبز و کریم', Color(0xFF004D40), _white, 4, 3, 5, Color(0xFF004D40), Color(0xFFFFFBE6)),
   PaperDesign('گہرا سرمئی', Color(0xFF212121), _white, 0, 1, 6, _black, _white),
+  PaperDesign('جدید سیاہ سنہری', Color(0xFF111111), Color(0xFFFFD54F), 0, 3, 0, Color(0xFF111111), _white),
+  PaperDesign('جدید نیلا سرخ', Color(0xFF1A237E), _white, 9, 1, 7, Color(0xFFB71C1C), _white),
+  PaperDesign('زمرد', Color(0xFF00695C), _white, 4, 2, 11, Color(0xFF00695C), Color(0xFFF1FAF8)),
+  PaperDesign('عنابی', Color(0xFF880E4F), _white, 6, 3, 1, Color(0xFF880E4F), Color(0xFFFFF5F8)),
+  PaperDesign('ریگستانی', Color(0xFFBF360C), _white, 5, 1, 5, Color(0xFF5D4037), Color(0xFFFFF4E0)),
+  PaperDesign('برفیلا نیلا', Color(0xFF0277BD), _white, 10, 2, 3, Color(0xFF0277BD), Color(0xFFEAF6FD)),
+  PaperDesign('میگزین جامنی', Color(0xFF6A1B9A), _white, 8, 3, 4, Color(0xFF6A1B9A), Color(0xFFF8F0FB), mag: true),
+  PaperDesign('میگزین سنہرا', Color(0xFFF9A825), Color(0xFF212121), 9, 3, 0, Color(0xFFF9A825), Color(0xFFFFFBEA), mag: true),
   PaperDesign('میگزین گلاب', Color(0xFFC2185B), _white, 8, 3, 4, Color(0xFFC2185B), _white, mag: true),
   PaperDesign('میگزین نیلگوں', Color(0xFF0277BD), _white, 9, 1, 3, Color(0xFF0277BD), Color(0xFFF1F8FD), mag: true),
   PaperDesign('ڈائجسٹ بھورا', Color(0xFF5D4037), _white, 5, 2, 2, Color(0xFF5D4037), Color(0xFFFFF8E7), mag: true),
@@ -3069,7 +3378,7 @@ class _MastEditorState extends State<MastEditor> {
           m.logoSide = i;
           touch();
         }),
-        chipsRow('ماسٹ ہیڈ کا فونٹ', kFontNames, m.font, (i) {
+        fontRow('ماسٹ ہیڈ کا فونٹ', m.font, (i) {
           m.font = i;
           touch();
         }),
@@ -3351,15 +3660,14 @@ class _BlockEditorState extends State<BlockEditor> {
             b.bodyCols = v.round();
             touch();
           }),
-          chipsRow('سرخی کا فونٹ', ['عام', ...kFontNames], b.headFont + 1,
-              (i) {
-            b.headFont = i - 1;
+          fontRow('سرخی کا فونٹ', b.headFont, (i) {
+            b.headFont = i;
             touch();
-          }),
-          chipsRow('متن کا فونٹ', ['عام', ...kFontNames], b.bodyFont + 1, (i) {
-            b.bodyFont = i - 1;
+          }, allowDefault: true),
+          fontRow('متن کا فونٹ', b.bodyFont, (i) {
+            b.bodyFont = i;
             touch();
-          }),
+          }, allowDefault: true),
           colorRow('سرخی کا رنگ', b.headColor, (c) {
             b.headColor = c;
             touch();
@@ -3650,64 +3958,77 @@ class _BlockEditorState extends State<BlockEditor> {
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  Widget _card(
+  Widget _tile(
     BuildContext context,
     IconData icon,
-    Color color,
+    List<Color> grad,
     String title,
     String sub,
-    Widget page,
+    Widget Function() page,
   ) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
-      child: Material(
-        color: Colors.white,
-        elevation: 3,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => page),
+      padding: const EdgeInsets.fromLTRB(18, 7, 18, 7),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: grad,
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 68,
-                  height: 68,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: const [
+            BoxShadow(color: Colors.black38, blurRadius: 12, offset: Offset(0, 6)),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => page()),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white54, width: 2),
+                    ),
+                    child: Icon(icon, color: Colors.white, size: 34),
                   ),
-                  child: Icon(icon, color: Colors.white, size: 38),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        sub,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.black54,
+                        const SizedBox(height: 4),
+                        Text(
+                          sub,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13.5,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const Icon(Icons.chevron_left, size: 30, color: Colors.black38),
-              ],
+                  const Icon(Icons.chevron_left, size: 30, color: Colors.white70),
+                ],
+              ),
             ),
           ),
         ),
@@ -3718,76 +4039,110 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
+      body: Stack(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [kDarkGreen, kGreen],
-              ),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(36),
-                bottomRight: Radius.circular(36),
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  const SizedBox(height: 12),
-                  const Icon(Icons.picture_as_pdf, color: Colors.white, size: 56),
-                  const SizedBox(height: 8),
-                  const Text(
+          const Positioned.fill(child: CustomPaint(painter: _HomeBg())),
+          SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                const SizedBox(height: 22),
+                Center(
+                  child: Container(
+                    width: 120,
+                    height: 120,
+                    decoration: const BoxDecoration(
+                      boxShadow: [
+                        BoxShadow(
+                            color: Colors.black54,
+                            blurRadius: 16,
+                            offset: Offset(0, 8)),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      child: Image.asset(
+                        'assets/icon.png',
+                        fit: BoxFit.cover,
+                        errorBuilder: (c, e, s) => const Icon(Icons.newspaper,
+                            color: Colors.white, size: 56),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Center(
+                  child: Text(
+                    'RAHGEER PDF CREATOR',
+                    style: TextStyle(
+                      color: Colors.amber,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Center(
+                  child: Text(
                     'راہگیر پی ڈی ایف کری ایٹر',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 26,
+                      fontSize: 28,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'اخبار، کتاب اور اشتہار اپنے ہاتھ سے بنائیں',
+                ),
+                const SizedBox(height: 6),
+                Center(
+                  child: Text(
+                    'اخبار، میگزین، کتاب اور اشتہار اپنے ہاتھ سے بنائیں',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.85),
                       fontSize: 15,
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Expanded(
-            child: ListView(
-              children: [
-                _card(
+                ),
+                const SizedBox(height: 20),
+                _tile(
+                  context,
+                  Icons.add_circle,
+                  const [Color(0xFFF9A825), Color(0xFFE65100)],
+                  'نیا اخبار بنائیں',
+                  'ڈیزائن چنیں اور فوراً شروع کریں',
+                  () => const ProjectsScreen(autoNew: true),
+                ),
+                _tile(
                   context,
                   Icons.newspaper,
-                  kGreen,
-                  'اخبار بنائیں',
-                  'نیا اخبار، محفوظ اخبارات، خبریں، PDF اور شیئر',
-                  const ProjectsScreen(),
+                  const [Color(0xFF2E7D32), Color(0xFF1B5E20)],
+                  'میرے اخبار اور میگزین',
+                  'محفوظ اخبارات کھولیں، نقل بنائیں، PDF اور شیئر',
+                  () => const ProjectsScreen(),
                 ),
-                _card(
+                _tile(
                   context,
                   Icons.menu_book,
-                  const Color(0xFF0D47A1),
+                  const [Color(0xFF1976D2), Color(0xFF0D47A1)],
                   'کتاب بنائیں',
                   'سرورق، باب، صفحہ نمبر، بارڈر',
-                  const BookScreen(),
+                  () => const BookScreen(),
                 ),
-                _card(
+                _tile(
                   context,
                   Icons.campaign,
-                  const Color(0xFFC62828),
+                  const [Color(0xFFE53935), Color(0xFF8E0000)],
                   'پوسٹر / اشتہار',
                   'رنگین نمونے، تصویر، فون نمبر کی پٹی',
-                  const PosterScreen(),
+                  () => const PosterScreen(),
+                ),
+                const SizedBox(height: 10),
+                Center(
+                  child: Text(
+                    kBuild > 0 ? 'نسخہ $kBuild' : 'راہگیر',
+                    style: const TextStyle(color: Colors.white54, fontSize: 13),
+                  ),
                 ),
               ],
             ),
@@ -3798,8 +4153,56 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+class _HomeBg extends CustomPainter {
+  const _HomeBg();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF062B0E), Color(0xFF1B5E20), Color(0xFF0B3D2E)],
+        ).createShader(rect),
+    );
+    final line = Paint()
+      ..color = const Color(0x14FFFFFF)
+      ..strokeWidth = 1;
+    for (double x = 20; x < size.width; x += 46) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
+    }
+    final dash = Paint()
+      ..color = const Color(0x0DFFFFFF)
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+    for (double y = 40; y < size.height; y += 26) {
+      for (double x = 24; x < size.width - 40; x += 46) {
+        final w = 14 + ((x * 7 + y * 3) % 22);
+        canvas.drawLine(Offset(x, y), Offset(x + w, y), dash);
+      }
+    }
+    final c = Offset(size.width * 0.85, size.height * 0.12);
+    canvas.drawCircle(
+      c,
+      size.width * 0.7,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0x33FFD54F), Color(0x00FFD54F)],
+        ).createShader(Rect.fromCircle(center: c, radius: size.width * 0.7)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class ProjectsScreen extends StatefulWidget {
-  const ProjectsScreen({super.key});
+  const ProjectsScreen({super.key, this.autoNew = false});
+
+  final bool autoNew;
 
   @override
   State<ProjectsScreen> createState() => _ProjectsScreenState();
@@ -3813,6 +4216,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   void initState() {
     super.initState();
     _load();
+    if (widget.autoNew) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _new();
+      });
+    }
   }
 
   Future<void> _load() async {
@@ -5288,7 +5696,7 @@ class _NewspaperScreenState extends State<NewspaperScreen>
         sliderRow('صفحے کے کالموں کی تعداد', paper.cols.toDouble(), 1, 8, (v) {
           _mut(() => rescaleCols(paper, v.round()));
         }),
-        chipsRow('اخبار کا فونٹ', kFontNames, paper.bodyFont, (i) {
+        fontRow('اخبار کا عام فونٹ', paper.bodyFont, (i) {
           _mut(() {
             paper.bodyFont = i;
             gBodyFont = i;
