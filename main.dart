@@ -889,10 +889,12 @@ class Mast {
     this.subSize = 18,
     this.emblem = -1,
     this.emblemColor = Colors.white,
+    this.banner = '',
+    this.verse = '',
   });
 
   String name, tagline, day, date, issue, price, editor, city, address, phone;
-  String hijri, weather;
+  String hijri, weather, banner, verse;
   Color color, nameColor, emblemColor;
   int font, logoSide, style, emblem;
   double height, logoSize, nameSize, subSize;
@@ -923,6 +925,8 @@ class Mast {
         'subSize': subSize,
         'emblem': emblem,
         'emblemColor': emblemColor.value,
+        'banner': banner,
+        'verse': verse,
       };
 
   factory Mast.fromJson(Map<String, dynamic> j) => Mast(
@@ -950,6 +954,8 @@ class Mast {
         subSize: _dbl(j['subSize'], 18),
         emblem: _int(j['emblem'], -1),
         emblemColor: _col(j['emblemColor'], Colors.white),
+        banner: _str(j['banner']),
+        verse: _str(j['verse']),
       );
 }
 
@@ -2318,6 +2324,10 @@ const List<String> kEditionNames = [
   'کلاسیکل اردو روزنامہ (8 صفحات)',
   'جدید پروفیشنل اخبار (10 صفحات)',
   'اداریاتی و تحقیقی اخبار (8 صفحات)',
+  'روزنامہ طرز 1: سبز نام، سیاہ پٹیاں (8 صفحات)',
+  'روزنامہ طرز 2: سبز نام، نیلی پٹیاں (8 صفحات)',
+  'روزنامہ طرز 3: سیاہ و سفید (8 صفحات)',
+  'روزنامہ طرز 4: سبز نام، گہری نیلی پٹیاں (8 صفحات)',
 ];
 
 Block _author(int span, String head, Color c) {
@@ -2391,7 +2401,156 @@ NPage _secPage(String title, Color accent, int v, {Color? card}) {
   ]);
 }
 
+/// سیاہ (یا رنگین) سرخی کی پٹی والی گھنی اخباری خبر
+Block _bar(
+  int span,
+  Color c, {
+  String head = 'خبر کی سرخی یہاں لکھیں',
+  double hs = 20,
+  bool photo = false,
+  int cols = 1,
+  int n = 3,
+  int pf = 3,
+}) {
+  final b = newStory(span, head: head, hs: hs, photo: photo, cols: cols, n: n);
+  b.dark = true;
+  b.color = c;
+  b.headAlign = 1;
+  b.bodySize = 11;
+  b.photoFlex = pf;
+  return b;
+}
+
+List<Band> _denseRows(int v, Color c) {
+  Band r(int flex, List<Block> b) => Band(flex: flex, blocks: b);
+  switch (v % 3) {
+    case 0:
+      return [
+        r(9, [_bar(2, c, n: 5), _bar(3, c, photo: true, hs: 22, cols: 1, n: 5), _bar(3, c, photo: true, hs: 22, n: 5)]),
+        r(8, [_bar(2, c), _bar(2, c, photo: true), _bar(2, c), _bar(2, c)]),
+        r(8, [_bar(3, c, photo: true, hs: 22), _bar(2, c), _bar(3, c, hs: 22, n: 5)]),
+        r(8, [_bar(2, c), _bar(2, c), _bar(2, c, photo: true), _bar(2, c)]),
+        r(8, [_bar(4, c, photo: true, hs: 26, cols: 2, n: 5), _bar(2, c), _bar(2, c, photo: true)]),
+      ];
+    case 1:
+      return [
+        r(9, [_bar(3, c, photo: true, hs: 22, n: 5), _bar(2, c, n: 5), _bar(3, c, hs: 22, n: 5)]),
+        r(8, [_bar(2, c, photo: true), _bar(2, c), _bar(2, c), _bar(2, c, photo: true)]),
+        r(8, [_bar(2, c), _bar(4, c, photo: true, hs: 26, cols: 2, n: 5), _bar(2, c)]),
+        r(8, [_bar(3, c), _bar(3, c, photo: true), _bar(2, c)]),
+        r(8, [_bar(2, c), _bar(2, c, photo: true), _bar(2, c), _bar(2, c)]),
+      ];
+    default:
+      return [
+        r(9, [_bar(2, c, photo: true), _bar(3, c, hs: 22, n: 5), _bar(3, c, photo: true, hs: 22, n: 5)]),
+        r(8, [_bar(2, c), _bar(2, c), _bar(2, c), _bar(2, c, photo: true)]),
+        r(8, [_bar(3, c, photo: true, hs: 22), _bar(3, c, hs: 22, n: 5), _bar(2, c)]),
+        r(8, [_bar(2, c, photo: true), _bar(2, c), _bar(2, c), _bar(2, c)]),
+        r(8, [_bar(2, c), _bar(3, c, photo: true), _bar(3, c, hs: 22)]),
+      ];
+  }
+}
+
+void _applyDense(Paper p, int kind) {
+  final m = p.m;
+  p.cols = 8;
+  const mastColors = [
+    Color(0xFF2E7D32),
+    Color(0xFF1B5E20),
+    Color(0xFF212121),
+    Color(0xFF2E7D32),
+  ];
+  const barColors = [
+    Color(0xFF000000),
+    Color(0xFF0D47A1),
+    Color(0xFF000000),
+    Color(0xFF1A237E),
+  ];
+  final k = kind - 3;
+  final bar = barColors[k];
+  m.color = mastColors[k];
+  m.nameColor = _white;
+  m.font = 0;
+  m.style = 4;
+  m.emblem = -1;
+  m.height = 170;
+  m.nameSize = 90;
+  m.tagline = '';
+  m.verse = 'ہمارے لیے اللہ ہی کافی ہے اور وہی سب سے بہتر کارساز ہے';
+  m.banner = 'یہاں سرخ بینر کی جلی سرخی لکھیں';
+  m.address = 'THE DAILY RAHGEER';
+  m.editor = 'چیف ایڈیٹر: ____________    ایڈیٹر: ____________';
+  m.issue = 'جلد 1   شمارہ 1';
+  m.price = 'قیمت 30 روپے';
+  m.hijri = '';
+  m.weather = '';
+  p.pageColor = _white;
+  p.lineColor = _black;
+
+  Band r(int flex, List<Block> b) => Band(flex: flex, blocks: b);
+  final pages = <NPage>[];
+  // صفحہ اول
+  pages.add(NPage(rows: [
+    r(7, [
+      _bar(5, bar, hs: 34, photo: true, cols: 3, n: 6, pf: 4),
+      _bar(3, bar, hs: 26, photo: true, n: 5),
+    ]),
+    r(12, [
+      newStory(2, head: 'مختصر خبریں', hs: 16, n: 8)
+        ..boxed = true
+        ..bodySize = 10.5,
+      _bar(6, bar, head: 'جلی سرخی: سب سے بڑی خبر', hs: 78, cols: 4, n: 10),
+    ]),
+    r(8, [
+      _bar(3, bar, hs: 24, photo: true, n: 4),
+      _bar(3, bar, hs: 24, photo: true, n: 4),
+      _bar(2, bar, hs: 22, n: 4),
+    ]),
+    r(8, [
+      _bar(2, bar, hs: 22, n: 4),
+      _bar(4, bar, hs: 30, photo: true, cols: 2, n: 6, pf: 4),
+      _bar(2, bar, hs: 22, n: 4),
+    ]),
+    r(8, [
+      _bar(3, bar, hs: 24, photo: true, n: 4),
+      _bar(2, bar, hs: 22, n: 4),
+      _bar(3, bar, hs: 24, photo: true, n: 4),
+    ]),
+    r(7, [
+      newAd(2),
+      _bar(4, bar, hs: 24, photo: true, cols: 2, n: 4),
+      _bar(2, bar, hs: 22, n: 4),
+    ]),
+  ]));
+  // صفحہ 2: شہر کی خبریں
+  pages.add(NPage(section: 'شہر کی خبریں', showMast: false, rows: _denseRows(0, bar)));
+  // صفحہ 3: خبریں اور بڑا اشتہار
+  pages.add(NPage(section: 'علاقائی خبریں', showMast: false, rows: [
+    ..._denseRows(1, bar).take(3),
+    Band(flex: 20, blocks: [newAd(8)]),
+  ]));
+  pages.add(NPage(section: 'قومی خبریں', showMast: false, rows: _denseRows(2, bar)));
+  pages.add(NPage(section: 'اداریہ و کالم', showMast: false, rows: [
+    r(10, [newEditorial(5), newAuthor(3)]),
+    r(9, [newAuthor(2), newAuthor(2), newAuthor(2), newAuthor(2)]),
+    ..._denseRows(0, bar).take(2),
+  ]));
+  pages.add(NPage(section: 'کاروبار و معیشت', showMast: false, rows: _denseRows(1, bar)));
+  pages.add(NPage(section: 'کھیل', showMast: false, rows: _denseRows(2, bar)));
+  pages.add(NPage(section: 'آخری صفحہ', showMast: false, rows: [
+    ..._denseRows(0, bar).take(3),
+    Band(flex: 18, blocks: [newAd(8)]),
+  ]));
+  p.pages = pages;
+}
+
 void applyEdition(Paper p, int kind) {
+  if (kind >= 3) {
+    p.m.date = todayText();
+    p.m.day = todayDay();
+    _applyDense(p, kind);
+    return;
+  }
   final m = p.m;
   m.date = todayText();
   m.day = todayDay();
@@ -3086,7 +3245,9 @@ class PaperView extends StatelessWidget {
                   ),
                 ),
               ),
-            if (m.style == 1)
+            if (m.style == 4)
+              _bigMast(m)
+            else if (m.style >= 1)
               _realMast(m)
             else
             SizedBox(
@@ -3222,6 +3383,149 @@ class PaperView extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _bigMast(Mast m) {
+    final lc = paper.lineColor;
+    final info = [m.day, m.date, m.hijri, m.issue, m.price]
+        .where((e) => e.trim().isNotEmpty)
+        .join('   ●   ');
+    return SizedBox(
+      height: m.height,
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Container(
+              margin: const EdgeInsets.all(4),
+              color: m.color,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_hasLogo(m)) ...[
+                                _logoW(m)!,
+                                const SizedBox(width: 8),
+                              ],
+                              Text(
+                                m.name,
+                                style: nast(m.nameSize,
+                                    bold: true,
+                                    color: m.nameColor,
+                                    height: 1.5,
+                                    font: m.font),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (m.address.isNotEmpty)
+                    Text(
+                      m.address,
+                      style: TextStyle(
+                        color: m.nameColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  if (m.editor.trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          m.editor,
+                          style: nast(11,
+                              bold: true,
+                              color: m.nameColor,
+                              height: 1.6,
+                              font: m.font),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 7,
+            child: Column(
+              children: [
+                Container(
+                  height: 24,
+                  margin: const EdgeInsets.fromLTRB(0, 4, 4, 2),
+                  decoration: BoxDecoration(
+                    border: Border.all(width: 1, color: lc),
+                  ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        m.verse,
+                        style: nast(12, bold: true, height: 1.6, font: m.font),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(0, 2, 4, 2),
+                    color: const Color(0xFFC62828),
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Text(
+                            m.banner,
+                            style: nast(40,
+                                bold: true,
+                                color: Colors.white,
+                                height: 1.5,
+                                font: m.font),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  height: 24,
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(0, 2, 4, 4),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(width: 1, color: lc),
+                      bottom: BorderSide(width: 1, color: lc),
+                    ),
+                  ),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        info,
+                        style: nast(12, bold: true, height: 1.6, font: m.font),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -3565,6 +3869,10 @@ class _MastEditorState extends State<MastEditor> {
       TextEditingController(text: widget.mast.hijri);
   late final TextEditingController weather =
       TextEditingController(text: widget.mast.weather);
+  late final TextEditingController banner =
+      TextEditingController(text: widget.mast.banner);
+  late final TextEditingController verse =
+      TextEditingController(text: widget.mast.verse);
 
   void touch() {
     widget.onChanged();
@@ -3592,7 +3900,8 @@ class _MastEditorState extends State<MastEditor> {
           'سادہ',
           'خانوں کے ساتھ',
           'کلاسک (سادہ نام)',
-          'رنگین پٹی'
+          'رنگین پٹی',
+          'اخباری (دائیں بڑا نام + سرخ بینر)'
         ], m.style, (i) {
           m.style = i;
           touch();
@@ -3662,6 +3971,14 @@ class _MastEditorState extends State<MastEditor> {
         }),
         editField(hijri, 'اسلامی تاریخ', (v) {
           m.hijri = v;
+          widget.onChanged();
+        }),
+        editField(banner, 'سرخ بینر کی سرخی (اخباری انداز میں)', (v) {
+          m.banner = v;
+          widget.onChanged();
+        }),
+        editField(verse, 'آیت / ماٹو (اوپر کی پٹی)', (v) {
+          m.verse = v;
           widget.onChanged();
         }),
         editField(weather, 'موسم (مثلاً: لاہور 24° صاف)', (v) {
@@ -4581,6 +4898,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     final p = makePaper(title.isEmpty ? 'میرا اخبار' : title, mast);
     if (edition >= 0) {
       applyEdition(p, edition);
+      if (edition >= 3) {
+        await ensureFonts(p);
+        fixOverflow(p);
+      }
     } else if (design >= 0) {
       applyDesign(p, kDesigns[design]);
       if (kDesigns[design].mag) makeMagazine(p);
@@ -5512,7 +5833,11 @@ class _NewspaperScreenState extends State<NewspaperScreen>
       ),
     );
     if (ok != true) return;
-    setState(() => applyEdition(paper, k));
+    applyEdition(paper, k);
+    await ensureFonts(paper);
+    fixOverflow(paper);
+    if (!mounted) return;
+    setState(() {});
     _dirty();
     _goPage(0);
   }
