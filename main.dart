@@ -4101,6 +4101,8 @@ class _BlockEditorState extends State<BlockEditor> {
   late final TextEditingController customSize =
       TextEditingController(text: widget.block.headSize.round().toString());
 
+  int tab = 0;
+
   void touch() {
     widget.onChanged();
     setState(() {});
@@ -4110,21 +4112,19 @@ class _BlockEditorState extends State<BlockEditor> {
   Widget build(BuildContext context) {
     final b = widget.block;
     const sizes = [12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'خبر / حصے کی ترتیب',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-              ),
-            ),
-            TextButton(onPressed: widget.onClose, child: const Text('بند کریں')),
-          ],
-        ),
-        if (!b.fill) ...[
+    const tabNames = ['مواد', 'فونٹ', 'سائز و جگہ', 'رنگ و بارڈر', 'تصویر', 'عمل'];
+    const tabIcons = [
+      Icons.edit_note,
+      Icons.text_fields,
+      Icons.open_with,
+      Icons.palette,
+      Icons.image,
+      Icons.tune,
+    ];
+    final groups = <List<Widget>>[
+      b.fill
+          ? <Widget>[]
+          : <Widget>[
           editField(head, 'سرخی', (v) {
             b.headline = v;
             widget.onChanged();
@@ -4169,6 +4169,53 @@ class _BlockEditorState extends State<BlockEditor> {
             b.body = v;
             widget.onChanged();
           }, lines: 6, onTap: widget.onFocus),
+          ],
+      b.fill
+          ? <Widget>[]
+          : <Widget>[
+          Row(
+            children: [
+              const Text('سرخی کا سائز:'),
+              IconButton(
+                onPressed: () {
+                  b.headSize = math.max(8, b.headSize - 2);
+                  customSize.text = '${b.headSize.round()}';
+                  touch();
+                },
+                icon: const Icon(Icons.remove_circle, color: kGreen),
+              ),
+              Text('${b.headSize.round()}',
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
+              IconButton(
+                onPressed: () {
+                  b.headSize = math.min(150, b.headSize + 2);
+                  customSize.text = '${b.headSize.round()}';
+                  touch();
+                },
+                icon: const Icon(Icons.add_circle, color: kGreen),
+              ),
+              const SizedBox(width: 10),
+              const Text('متن:'),
+              IconButton(
+                onPressed: () {
+                  b.bodySize = math.max(8, b.bodySize - 1);
+                  touch();
+                },
+                icon: const Icon(Icons.remove_circle, color: kGreen),
+              ),
+              Text('${b.bodySize.round()}',
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
+              IconButton(
+                onPressed: () {
+                  b.bodySize = math.min(40, b.bodySize + 1);
+                  touch();
+                },
+                icon: const Icon(Icons.add_circle, color: kGreen),
+              ),
+            ],
+          ),
           const Text('سرخی کا سائز:'),
           Wrap(
             spacing: 6,
@@ -4259,7 +4306,8 @@ class _BlockEditorState extends State<BlockEditor> {
             b.textColor = null;
             touch();
           }),
-        ],
+                  ],
+      <Widget>[
         Row(
           children: [
             const Text('چوڑائی:'),
@@ -4318,7 +4366,10 @@ class _BlockEditorState extends State<BlockEditor> {
           widget.band.flex = v.round();
           touch();
         }),
-        if (!b.fill) ...[
+      ],
+      b.fill
+          ? <Widget>[]
+          : <Widget>[
           SwitchListTile(
             dense: true,
             title: const Text('سرخی رنگین پٹی میں'),
@@ -4362,7 +4413,8 @@ class _BlockEditorState extends State<BlockEditor> {
               touch();
             }),
           ],
-        ],
+                  ],
+      <Widget>[
         SwitchListTile(
           dense: true,
           title: const Text('تصویر کی جگہ'),
@@ -4461,6 +4513,8 @@ class _BlockEditorState extends State<BlockEditor> {
             ],
           ),
         ],
+      ],
+      <Widget>[
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -4530,6 +4584,67 @@ class _BlockEditorState extends State<BlockEditor> {
         ),
         const SizedBox(height: 20),
       ],
+    ];
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'خبر / حصے کی ترتیب',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                TextButton(onPressed: widget.onClose, child: const Text('بند کریں')),
+              ],
+            ),
+        ),
+        SizedBox(
+          height: 52,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            children: [
+              for (var t = 0; t < tabNames.length; t++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: ChoiceChip(
+                    avatar: Icon(tabIcons[t],
+                        size: 18,
+                        color: tab == t ? Colors.white : Colors.black54),
+                    label: Text(tabNames[t]),
+                    labelStyle: TextStyle(
+                      color: tab == t ? Colors.white : Colors.black87,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    selectedColor: kGreen,
+                    selected: tab == t,
+                    onSelected: (_) => setState(() => tab = t),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: groups[tab].isEmpty
+                ? [
+                    const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text(
+                        'اس قسم کے لیے اس حصے میں کوئی ترتیب نہیں۔',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ]
+                : groups[tab],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -4538,83 +4653,155 @@ class _BlockEditorState extends State<BlockEditor> {
 //  اسکرینیں: ہوم، اخبارات کی فہرست، پیش منظر، تصاویر
 // ===========================================================================
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
-  Widget _tile(
-    BuildContext context,
-    IconData icon,
-    List<Color> grad,
-    String title,
-    String sub,
-    Widget Function() page,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 7, 18, 7),
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: grad,
-          ),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: const [
-            BoxShadow(color: Colors.black38, blurRadius: 12, offset: Offset(0, 6)),
-          ],
-        ),
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<Map<String, dynamic>> recent = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await listProjects();
+      if (mounted) setState(() => recent = l);
+    } catch (_) {}
+  }
+
+  void _go(Widget Function() page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page()))
+        .then((_) => _load());
+  }
+
+  Widget _tile(IconData icon, String title, String sub, Widget Function() page,
+      {bool main = false}) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(5),
         child: Material(
-          type: MaterialType.transparency,
+          color: main ? const Color(0xFF5B2A86) : const Color(0x33FFFFFF),
+          borderRadius: BorderRadius.circular(18),
           child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => page()),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => _go(page),
+            child: Container(
+              height: 128,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                    color: main ? Colors.amber : Colors.white24,
+                    width: main ? 2 : 1),
+              ),
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white54, width: 2),
-                    ),
-                    child: Icon(icon, color: Colors.white, size: 34),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          sub,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_left, size: 30, color: Colors.white70),
+                  Icon(icon,
+                      size: 40, color: main ? Colors.amber : Colors.white),
+                  const SizedBox(height: 8),
+                  Text(title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 2),
+                  Text(sub,
+                      textAlign: TextAlign.center,
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 12)),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _quick(IconData icon, String label, VoidCallback f) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Material(
+          color: const Color(0x33FFFFFF),
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: f,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                children: [
+                  Icon(icon, color: Colors.white, size: 28),
+                  const SizedBox(height: 4),
+                  Text(label,
+                      textAlign: TextAlign.center,
+                      style:
+                          const TextStyle(color: Colors.white, fontSize: 13)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _section(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+        child: Text(t,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold)),
+      );
+
+  Widget _navItem(IconData ic, String label, VoidCallback f, {bool on = false}) {
+    return Expanded(
+      child: InkWell(
+        onTap: f,
+        child: Container(
+          margin: const EdgeInsets.all(4),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+            color: on ? Colors.amber : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(ic, color: on ? Colors.black87 : Colors.white70),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: on ? Colors.black87 : Colors.white70)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _help() {
+    showDialog(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('مدد'),
+        content: const Text(
+            '۱۔ "نیا پروجیکٹ" سے اخبار شروع کریں۔\n۲۔ کسی خبر یا تصویر پر ٹیپ کریں، نیچے ٹیبز میں فونٹ، سائز، رنگ اور تصویر کے سب آپشن ملیں گے۔\n۳۔ دو انگلیوں سے صفحہ بڑا چھوٹا کریں۔\n۴۔ اوپر سے PDF بنائیں یا شیئر کریں۔'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c), child: const Text('ٹھیک ہے')),
+        ],
       ),
     );
   }
@@ -4626,105 +4813,166 @@ class HomeScreen extends StatelessWidget {
         children: [
           const Positioned.fill(child: CustomPaint(painter: _HomeBg())),
           SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 24),
+            child: Column(
               children: [
-                const SizedBox(height: 22),
-                Center(
-                  child: Container(
-                    width: 120,
-                    height: 120,
-                    decoration: const BoxDecoration(
-                      boxShadow: [
-                        BoxShadow(
-                            color: Colors.black54,
-                            blurRadius: 16,
-                            offset: Offset(0, 8)),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(28),
-                      child: Image.asset(
-                        'assets/icon.png',
-                        fit: BoxFit.cover,
-                        errorBuilder: (c, e, s) => const Icon(Icons.newspaper,
-                            color: Colors.white, size: 56),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    children: [
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Image.asset(
+                                'assets/icon.png',
+                                fit: BoxFit.cover,
+                                errorBuilder: (c, e, s) => const Icon(
+                                    Icons.newspaper,
+                                    color: Colors.white,
+                                    size: 40),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('RAHGEER',
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 2)),
+                              Text('PDF Creator',
+                                  style: TextStyle(
+                                      color: Colors.amber,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ],
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      const Center(
+                        child: Text(
+                          'اخبار، رسالہ، کتاب اور بروشر بنانے کا مکمل حل',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 14),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 13),
+                        child: Column(
+                          children: [
+                            Row(children: [
+                              _tile(Icons.add_box, 'نیا پروجیکٹ',
+                                  'اخبار بنائیں',
+                                  () => const ProjectsScreen(autoNew: true),
+                                  main: true),
+                              _tile(Icons.folder, 'پروجیکٹس', 'محفوظ فائلیں',
+                                  () => const ProjectsScreen()),
+                              _tile(Icons.dashboard_customize, 'ٹیمپلیٹس',
+                                  'تیار ڈیزائن',
+                                  () => const ProjectsScreen(autoNew: true)),
+                            ]),
+                            Row(children: [
+                              _tile(Icons.menu_book, 'کتاب', 'تیار کریں',
+                                  () => const BookScreen()),
+                              _tile(Icons.auto_stories, 'رسالہ / میگزین',
+                                  'ماہنامہ ڈیزائن',
+                                  () => const ProjectsScreen(autoNew: true)),
+                              _tile(Icons.campaign, 'بروشر / اشتہارات',
+                                  'پوسٹر بنائیں', () => const PosterScreen()),
+                            ]),
+                          ],
+                        ),
+                      ),
+                      _section('حالیہ پروجیکٹس'),
+                      SizedBox(
+                        height: 58,
+                        child: recent.isEmpty
+                            ? const Center(
+                                child: Text('ابھی کوئی پروجیکٹ محفوظ نہیں',
+                                    style: TextStyle(color: Colors.white60)))
+                            : ListView(
+                                scrollDirection: Axis.horizontal,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 14),
+                                children: [
+                                  for (final p in recent.take(8))
+                                    Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: ActionChip(
+                                        avatar: const Icon(Icons.newspaper,
+                                            size: 18),
+                                        label: Text(
+                                            '${p['title'] ?? p['name'] ?? 'اخبار'}'),
+                                        onPressed: () =>
+                                            _go(() => const ProjectsScreen()),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                      ),
+                      _section('فوری اوزار'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(
+                          children: [
+                            _quick(Icons.picture_as_pdf, 'PDF بنائیں',
+                                () => _go(() => const ProjectsScreen())),
+                            _quick(Icons.image, 'تصاویر',
+                                () => _go(() => const ProjectsScreen())),
+                            _quick(Icons.font_download, 'فونٹس', () async {
+                              showModalBottomSheet(
+                                context: context,
+                                builder: (c) => ListView(
+                                  children: [
+                                    for (var i = 0; i < kFontNames.length; i++)
+                                      ListTile(
+                                        title: Text(
+                                            'راہگیر اخبار — ${kFontNames[i]}',
+                                            style: fontStyle(i, 20,
+                                                FontWeight.normal,
+                                                Colors.black87, 1.8)),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            }),
+                            _quick(Icons.crop_portrait, 'صفحہ سیٹ اپ',
+                                () => _go(() => const ProjectsScreen(autoNew: true))),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Center(
+                        child: Text(
+                          kBuild > 0 ? 'نسخہ $kBuild' : 'راہگیر',
+                          style: const TextStyle(
+                              color: Colors.white54, fontSize: 13),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                const Center(
-                  child: Text(
-                    'RAHGEER PDF CREATOR',
-                    style: TextStyle(
-                      color: Colors.amber,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2.5,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Center(
-                  child: Text(
-                    'راہگیر پی ڈی ایف کری ایٹر',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Center(
-                  child: Text(
-                    'اخبار، میگزین، کتاب اور اشتہار اپنے ہاتھ سے بنائیں',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.85),
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                _tile(
-                  context,
-                  Icons.add_circle,
-                  const [Color(0xFFF9A825), Color(0xFFE65100)],
-                  'نیا اخبار بنائیں',
-                  'ڈیزائن چنیں اور فوراً شروع کریں',
-                  () => const ProjectsScreen(autoNew: true),
-                ),
-                _tile(
-                  context,
-                  Icons.newspaper,
-                  const [Color(0xFF2E7D32), Color(0xFF1B5E20)],
-                  'میرے اخبار اور میگزین',
-                  'محفوظ اخبارات کھولیں، نقل بنائیں، PDF اور شیئر',
-                  () => const ProjectsScreen(),
-                ),
-                _tile(
-                  context,
-                  Icons.menu_book,
-                  const [Color(0xFF1976D2), Color(0xFF0D47A1)],
-                  'کتاب بنائیں',
-                  'سرورق، باب، صفحہ نمبر، بارڈر',
-                  () => const BookScreen(),
-                ),
-                _tile(
-                  context,
-                  Icons.campaign,
-                  const [Color(0xFFE53935), Color(0xFF8E0000)],
-                  'پوسٹر / اشتہار',
-                  'رنگین نمونے، تصویر، فون نمبر کی پٹی',
-                  () => const PosterScreen(),
-                ),
-                const SizedBox(height: 10),
-                Center(
-                  child: Text(
-                    kBuild > 0 ? 'نسخہ $kBuild' : 'راہگیر',
-                    style: const TextStyle(color: Colors.white54, fontSize: 13),
+                Container(
+                  color: const Color(0xFF2A1240),
+                  child: Row(
+                    children: [
+                      _navItem(Icons.home, 'ہوم', () {}, on: true),
+                      _navItem(Icons.layers, 'پروجیکٹس',
+                          () => _go(() => const ProjectsScreen())),
+                      _navItem(Icons.folder_open, 'فائلیں',
+                          () => _go(() => const ProjectsScreen())),
+                      _navItem(Icons.help_outline, 'مدد', _help),
+                    ],
                   ),
                 ),
               ],
@@ -4748,7 +4996,7 @@ class _HomeBg extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF062B0E), Color(0xFF1B5E20), Color(0xFF0B3D2E)],
+          colors: [Color(0xFF1B0B33), Color(0xFF3A1A5E), Color(0xFF241046)],
         ).createShader(rect),
     );
     final line = Paint()
@@ -6287,11 +6535,14 @@ class _NewspaperScreenState extends State<NewspaperScreen>
 
   // ------------------------------- پینل ------------------------------------
 
+  int _ptab = 0;
+
   Widget _pagePanel() {
     final sk = sizeKeys().contains(paper.sizeKey) ? paper.sizeKey : kSizeBroad;
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
+    final tabNames = ['صفحہ سیٹ اپ', 'سیکشن و ماسٹ', 'شامل کریں', 'نمونے و ڈیزائن', 'صفحات'];
+    final tabIcons = [Icons.settings, Icons.title, Icons.add_box, Icons.palette, Icons.description];
+    final groups = <List<Widget>>[
+      [
         Text(
           'صفحہ ${cur + 1} / ${paper.pages.length}',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
@@ -6372,7 +6623,8 @@ class _NewspaperScreenState extends State<NewspaperScreen>
           value: paper.pageNos,
           onChanged: (v) => _mut(() => paper.pageNos = v),
         ),
-        const Divider(),
+      ],
+      [
         editField(sectionCtl, 'اس صفحے کا نام (سیکشن)', (v) {
           pg.section = v;
           _refresh();
@@ -6403,6 +6655,8 @@ class _NewspaperScreenState extends State<NewspaperScreen>
           icon: const Icon(Icons.title),
           label: const Text('اخبار کا نام، لوگو اور ماسٹ ہیڈ بدلیں'),
         ),
+      ],
+      [
         const SizedBox(height: 12),
         const Text('نئی پٹی شامل کریں:'),
         const SizedBox(height: 6),
@@ -6442,48 +6696,6 @@ class _NewspaperScreenState extends State<NewspaperScreen>
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        const Text('مکمل شمارہ نمونے کے مطابق بنائیں:'),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (var k = 0; k < kEditionNames.length; k++)
-              ActionChip(
-                avatar: const Icon(Icons.auto_awesome, size: 18),
-                label: Text(kEditionNames[k]),
-                onPressed: () => _applyEditionUI(k),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const Text('اخبار کا ڈیزائن بدلیں (رنگ، ماسٹ ہیڈ، پس منظر):'),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (final d in kDesigns)
-              ActionChip(
-                avatar: CircleAvatar(backgroundColor: d.color),
-                label: Text(d.name),
-                onPressed: () => _mut(() => applyDesign(paper, d)),
-              ),
-          ],
-        ),
-        colorRow('پورے اخبار کے صفحے کا رنگ', paper.pageColor, (c) {
-          _mut(() => paper.pageColor = c);
-        }, colors: kBgPalette),
-        colorRow('اس صفحے کے سب خانوں کا پس منظر', null, (c) {
-          _mut(() {
-            for (final r in pg.rows) {
-              for (final b in r.blocks) {
-                b.bg = c;
-              }
-            }
-          });
-        }, colors: kBgPalette),
         const SizedBox(height: 8),
         const Text('خاص ڈبے (اخبار والے):'),
         const SizedBox(height: 6),
@@ -6529,6 +6741,52 @@ class _NewspaperScreenState extends State<NewspaperScreen>
               ),
           ],
         ),
+      ],
+      [
+        const SizedBox(height: 12),
+        const Text('مکمل شمارہ نمونے کے مطابق بنائیں:'),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (var k = 0; k < kEditionNames.length; k++)
+              ActionChip(
+                avatar: const Icon(Icons.auto_awesome, size: 18),
+                label: Text(kEditionNames[k]),
+                onPressed: () => _applyEditionUI(k),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Text('اخبار کا ڈیزائن بدلیں (رنگ، ماسٹ ہیڈ، پس منظر):'),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final d in kDesigns)
+              ActionChip(
+                avatar: CircleAvatar(backgroundColor: d.color),
+                label: Text(d.name),
+                onPressed: () => _mut(() => applyDesign(paper, d)),
+              ),
+          ],
+        ),
+        colorRow('پورے اخبار کے صفحے کا رنگ', paper.pageColor, (c) {
+          _mut(() => paper.pageColor = c);
+        }, colors: kBgPalette),
+        colorRow('اس صفحے کے سب خانوں کا پس منظر', null, (c) {
+          _mut(() {
+            for (final r in pg.rows) {
+              for (final b in r.blocks) {
+                b.bg = c;
+              }
+            }
+          });
+        }, colors: kBgPalette),
+      ],
+      [
         const SizedBox(height: 14),
         const Text('صفحات:'),
         const SizedBox(height: 6),
@@ -6578,7 +6836,38 @@ class _NewspaperScreenState extends State<NewspaperScreen>
           icon: const Icon(Icons.library_books),
           label: const Text('8 صفحات کا نمونہ اخبار لگائیں'),
         ),
-        const SizedBox(height: 24),
+      ],
+    ];
+    return Column(
+      children: [
+        SizedBox(
+          height: 52,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            children: [
+              for (var t = 0; t < tabNames.length; t++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: ChoiceChip(
+                    avatar: Icon(tabIcons[t], size: 18, color: _ptab == t ? Colors.white : Colors.black54),
+                    label: Text(tabNames[t]),
+                    labelStyle: TextStyle(color: _ptab == t ? Colors.white : Colors.black87, fontWeight: FontWeight.bold),
+                    selectedColor: kGreen,
+                    selected: _ptab == t,
+                    onSelected: (_) => setState(() => _ptab = t),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [...groups[_ptab], const SizedBox(height: 24)],
+          ),
+        ),
       ],
     );
   }
