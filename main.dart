@@ -2320,7 +2320,7 @@ Paper singleNewsPaper(Paper src, Block blk) {
 //  تین مکمل اشاعتی نمونے (کلاسیکل، جدید پروفیشنل، اداریاتی و تحقیقی)
 // ===========================================================================
 
-const List<String> kEditionNames = [
+final List<String> kEditionNames = [
   'کلاسیکل اردو روزنامہ (8 صفحات)',
   'جدید پروفیشنل اخبار (10 صفحات)',
   'اداریاتی و تحقیقی اخبار (8 صفحات)',
@@ -2332,6 +2332,21 @@ const List<String> kEditionNames = [
   'روزنامہ طرز 6: اشتہار اور اہم خبروں والا پہلا صفحہ (8 صفحات)',
   'روزنامہ طرز 7: سرخ پٹی اور تصویری خبروں والا پہلا صفحہ (8 صفحات)',
   'روزنامہ طرز 8: چھوٹی تصاویر اور بڑی جلی سرخی والا پہلا صفحہ (8 صفحات)',
+  ..._extraEditionNames,
+];
+
+const List<String> _palNames = ['نیلا', 'سرخ', 'سبز', 'نارنجی', 'جامنی'];
+const List<String> _layNames = ['اشتہاری', 'قومی', 'تصویری', 'جلی سرخی'];
+const List<Color> _palColors = [
+  Color(0xFF0D47A1),
+  Color(0xFFC62828),
+  Color(0xFF1B5E20),
+  Color(0xFFE65100),
+  Color(0xFF4A148C),
+];
+final List<String> _extraEditionNames = [
+  for (var j = 0; j < 20; j++)
+    'نیا ٹیمپلیٹ ${j + 1}: ${_layNames[j % 4]} اخبار — ${_palNames[j ~/ 4]} (8 صفحات)',
 ];
 
 Block _author(int span, String head, Color c) {
@@ -2554,9 +2569,10 @@ void _applyDense(Paper p, int kind) {
     Color(0xFF1A237E),
   ];
   final front = kind >= 7;
+  final extra = kind >= 11;
   final k = front ? 0 : kind - 3;
-  final bar = barColors[k];
-  m.color = mastColors[k];
+  final bar = extra ? _palColors[(kind - 11) ~/ 4] : barColors[k];
+  m.color = extra ? _palColors[(kind - 11) ~/ 4] : mastColors[k];
   m.nameColor = _white;
   m.font = 0;
   m.style = 4;
@@ -2630,9 +2646,11 @@ void _applyDense(Paper p, int kind) {
     Band(flex: 18, blocks: [newAd(8)]),
   ]));
   if (front) {
-    pages[0] = NPage(rows: _frontRows(kind - 7, bar, r));
-    p.m.color = _white;
-    p.m.nameColor = _black;
+    pages[0] = NPage(rows: _frontRows(extra ? (kind - 11) % 4 : kind - 7, bar, r));
+    if (!extra) {
+      p.m.color = _white;
+      p.m.nameColor = _black;
+    }
     p.m.banner = '';
   }
   p.pages = pages;
@@ -2836,8 +2854,8 @@ Future<Directory> _sub(String name) async {
   return d;
 }
 
-Future<void> saveProject(Paper p) async {
-  final d = await _sub('projects');
+Future<void> saveProject(Paper p, {String dir = 'projects'}) async {
+  final d = await _sub(dir);
   p.updated = DateTime.now().millisecondsSinceEpoch;
   final text = await compute(_encodeJson, p.toJson());
   await File('${d.path}/${p.id}.json').writeAsString(text);
@@ -2847,11 +2865,13 @@ Future<void> saveProject(Paper p) async {
     'updated': p.updated,
     'pages': p.pages.length,
     'news': p.news.length,
+    'date': p.m.date,
+    'issue': p.m.issue,
   }));
 }
 
-Future<List<Map<String, dynamic>>> listProjects() async {
-  final d = await _sub('projects');
+Future<List<Map<String, dynamic>>> listProjects({String dir = 'projects'}) async {
+  final d = await _sub(dir);
   final out = <Map<String, dynamic>>[];
   await for (final f in d.list()) {
     if (f is File && f.path.endsWith('.meta')) {
@@ -2866,9 +2886,9 @@ Future<List<Map<String, dynamic>>> listProjects() async {
   return out;
 }
 
-Future<Paper?> loadProject(String id) async {
+Future<Paper?> loadProject(String id, {String dir = 'projects'}) async {
   try {
-    final d = await _sub('projects');
+    final d = await _sub(dir);
     final text = await File('${d.path}/$id.json').readAsString();
     final map = await compute(_decodeJson, text);
     return Paper.fromJson(map);
@@ -2877,20 +2897,20 @@ Future<Paper?> loadProject(String id) async {
   }
 }
 
-Future<void> deleteProject(String id) async {
-  final d = await _sub('projects');
+Future<void> deleteProject(String id, {String dir = 'projects'}) async {
+  final d = await _sub(dir);
   for (final ext in ['json', 'meta']) {
     final f = File('${d.path}/$id.$ext');
     if (await f.exists()) await f.delete();
   }
 }
 
-Future<Paper?> duplicateProject(String id) async {
-  final p = await loadProject(id);
+Future<Paper?> duplicateProject(String id, {String dir = 'projects'}) async {
+  final p = await loadProject(id, dir: dir);
   if (p == null) return null;
   p.id = newId();
   p.title = '${p.title} (نقل)';
-  await saveProject(p);
+  await saveProject(p, dir: dir);
   return p;
 }
 
@@ -3016,6 +3036,31 @@ Future<void> loadCustomColors() async {
     final l = jsonDecode(await f.readAsString()) as List;
     gCustomColors = l.whereType<int>().map((v) => Color(v)).toList();
   } catch (_) {}
+}
+
+
+// پسندیدہ فہرست (ٹیمپلیٹس اور ڈیزائن)
+Future<Set<String>> loadFavs() async {
+  try {
+    final d = await _sub('settings');
+    final f = File('${d.path}/fav.json');
+    if (!await f.exists()) return {};
+    return (jsonDecode(await f.readAsString()) as List).map((e) => '$e').toSet();
+  } catch (_) {
+    return {};
+  }
+}
+
+Future<void> saveFavs(Set<String> s) async {
+  final d = await _sub('settings');
+  await File('${d.path}/fav.json').writeAsString(jsonEncode(s.toList()));
+}
+
+/// موجودہ اخبار کی مکمل نئی کاپی (اصل کو چھیڑے بغیر)
+Paper clonePaper(Paper p) {
+  final c = Paper.fromJson(Map<String, dynamic>.from(jsonDecode(jsonEncode(p.toJson())) as Map));
+  c.id = newId();
+  return c;
 }
 
 // ===========================================================================
@@ -4973,7 +5018,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   () => const ProjectsScreen()),
                               _tile(Icons.dashboard_customize, 'ٹیمپلیٹس',
                                   'تیار اخبار',
-                                  () => const TemplatesScreen()),
+                                  () => const LibraryScreen()),
                             ]),
                             Row(children: [
                               _tile(Icons.menu_book, 'کتاب', 'تیار کریں',
@@ -5063,8 +5108,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       _navItem(Icons.home, 'ہوم', () {}, on: true),
                       _navItem(Icons.layers, 'پروجیکٹس',
                           () => _go(() => const ProjectsScreen())),
-                      _navItem(Icons.folder_open, 'فائلیں',
-                          () => _go(() => const ProjectsScreen())),
+                      _navItem(Icons.folder_open, 'لائبریری',
+                          () => _go(() => const LibraryScreen())),
                       _navItem(Icons.help_outline, 'مدد', _help),
                     ],
                   ),
@@ -6004,9 +6049,10 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 // ===========================================================================
 
 class NewspaperScreen extends StatefulWidget {
-  const NewspaperScreen({super.key, required this.paper});
+  const NewspaperScreen({super.key, required this.paper, this.store = 'projects'});
 
   final Paper paper;
+  final String store;
 
   @override
   State<NewspaperScreen> createState() => _NewspaperScreenState();
@@ -6044,6 +6090,7 @@ class _NewspaperScreenState extends State<NewspaperScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     gBodyFont = paper.bodyFont;
+    _snap();
   }
 
   @override
@@ -6055,7 +6102,7 @@ class _NewspaperScreenState extends State<NewspaperScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _auto?.cancel();
-    saveProject(paper);
+    saveProject(paper, dir: widget.store);
     tc.dispose();
     titleCtl.dispose();
     sectionCtl.dispose();
@@ -6066,8 +6113,65 @@ class _NewspaperScreenState extends State<NewspaperScreen>
 
   Future<void> _save({bool msg = false}) async {
     _auto?.cancel();
-    await saveProject(paper);
+    await saveProject(paper, dir: widget.store);
     if (msg && mounted) toast(context, 'اخبار محفوظ ہو گیا');
+  }
+
+  final List<String> _hist = [];
+  int _hi = -1;
+  Timer? _histT;
+
+  void _snap() {
+    try {
+      final j = jsonEncode(paper.toJson());
+      if (_hi >= 0 && _hist[_hi] == j) return;
+      if (_hi < _hist.length - 1) _hist.removeRange(_hi + 1, _hist.length);
+      _hist.add(j);
+      if (_hist.length > 30) _hist.removeAt(0);
+      _hi = _hist.length - 1;
+    } catch (_) {}
+  }
+
+  void _restore(int i) {
+    try {
+      final id = paper.id;
+      final np = Paper.fromJson(
+          Map<String, dynamic>.from(jsonDecode(_hist[i]) as Map));
+      np.id = id;
+      setState(() {
+        _hi = i;
+        paper = np;
+        if (cur >= paper.pages.length) cur = paper.pages.length - 1;
+        selBand = null;
+        selBlock = null;
+        selMast = false;
+        titleCtl.text = paper.title;
+        sectionCtl.text = pg.section;
+      });
+      ensureFonts(paper).then((_) {
+        if (mounted) setState(() {});
+      });
+      _auto?.cancel();
+      _auto = Timer(const Duration(seconds: 2), () => _save());
+    } catch (_) {}
+  }
+
+  void _undo() {
+    _histT?.cancel();
+    _snap();
+    if (_hi > 0) {
+      _restore(_hi - 1);
+    } else {
+      toast(context, 'مزید واپسی نہیں');
+    }
+  }
+
+  void _redo() {
+    if (_hi < _hist.length - 1) {
+      _restore(_hi + 1);
+    } else {
+      toast(context, 'مزید آگے نہیں');
+    }
   }
 
   void _dirty() {
@@ -6075,6 +6179,34 @@ class _NewspaperScreenState extends State<NewspaperScreen>
     _auto = Timer(const Duration(seconds: 2), () {
       _save();
     });
+    _histT?.cancel();
+    _histT = Timer(const Duration(milliseconds: 600), _snap);
+  }
+
+  Future<void> _saveAsDesign() async {
+    final c = TextEditingController(text: paper.title);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('میرے ڈیزائن میں محفوظ کریں'),
+        content: TextField(
+          controller: c,
+          decoration: const InputDecoration(labelText: 'ڈیزائن کا نام'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('منسوخ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, c.text.trim()),
+              child: const Text('محفوظ کریں')),
+        ],
+      ),
+    );
+    if (name == null) return;
+    final d = clonePaper(paper);
+    d.title = name.isEmpty ? paper.title : name;
+    await saveProject(d, dir: 'designs');
+    if (mounted) toast(context, 'ڈیزائن "${d.title}" محفوظ ہو گیا');
   }
 
   void _mut(VoidCallback f) {
@@ -7195,6 +7327,21 @@ class _NewspaperScreenState extends State<NewspaperScreen>
         title: Text(paper.title, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
+            tooltip: 'واپس لائیں (Undo)',
+            icon: const Icon(Icons.undo),
+            onPressed: _undo,
+          ),
+          IconButton(
+            tooltip: 'دوبارہ کریں (Redo)',
+            icon: const Icon(Icons.redo),
+            onPressed: _redo,
+          ),
+          IconButton(
+            tooltip: 'میرے ڈیزائن میں محفوظ کریں',
+            icon: const Icon(Icons.bookmark_add),
+            onPressed: _saveAsDesign,
+          ),
+          IconButton(
             tooltip: 'خبریں',
             icon: const Icon(Icons.article),
             onPressed: _openNews,
@@ -7764,6 +7911,490 @@ class _PosterScreenState extends State<PosterScreen> {
             label: const Text('پوسٹر PDF بنائیں'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ===========================================================================
+//  میری اخباری لائبریری: اصل ٹیمپلیٹس / میرے ڈیزائن / آج کے اور سابقہ شمارے
+// ===========================================================================
+
+class LibraryScreen extends StatefulWidget {
+  const LibraryScreen({super.key, this.initialTab = 0});
+
+  final int initialTab;
+
+  @override
+  State<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends State<LibraryScreen> {
+  List<Map<String, dynamic>> designs = [];
+  List<Map<String, dynamic>> issues = [];
+  Set<String> favs = {};
+  final Map<int, Paper> _samples = {};
+  String q = '';
+  bool byName = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final d = await listProjects(dir: 'designs');
+    final i = await listProjects(dir: 'issues');
+    final f = await loadFavs();
+    if (!mounted) return;
+    setState(() {
+      designs = d;
+      issues = i;
+      favs = f;
+    });
+  }
+
+  Future<void> _toggleFav(String key) async {
+    setState(() {
+      if (!favs.remove(key)) favs.add(key);
+    });
+    await saveFavs(favs);
+  }
+
+  Paper _sample(int k) {
+    return _samples.putIfAbsent(k, () {
+      final p = makePaper('نمونہ', null);
+      applyEdition(p, k);
+      return p;
+    });
+  }
+
+  Future<String?> _ask(String title, String initial, {String ok = 'ٹھیک ہے'}) {
+    final c = TextEditingController(text: initial);
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(controller: c, decoration: const InputDecoration(labelText: 'نام')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('منسوخ')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(ok)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openEditor(Paper p, String store) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => NewspaperScreen(paper: p, store: store)),
+    );
+    _load();
+  }
+
+  // ---------------- اصل ٹیمپلیٹ سے نئی کاپی ----------------
+  Future<void> _useTemplate(int k) async {
+    final t = await _ask(kEditionNames[k], 'میرا اخبار', ok: 'نئی کاپی بنائیں');
+    if (t == null) return;
+    final mast = await loadMastTemplate();
+    final p = makePaper(t.isEmpty ? 'میرا اخبار' : t, mast);
+    applyEdition(p, k);
+    await ensureFonts(p);
+    fixOverflow(p);
+    await saveProject(p);
+    if (!mounted) return;
+    await _openEditor(p, 'projects');
+  }
+
+  // ---------------- محفوظ ڈیزائن ----------------
+  Future<void> _saveFromProject() async {
+    final list = await listProjects();
+    if (!mounted) return;
+    if (list.isEmpty) {
+      toast(context, 'پہلے کوئی اخبار بنائیں، پھر اسے ڈیزائن میں محفوظ کریں');
+      return;
+    }
+    final id = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('کون سا اخبار ڈیزائن بنانا ہے؟'),
+        children: [
+          for (final m in list)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, m['id'] as String),
+              child: Text('${m['title'] ?? 'اخبار'}'),
+            ),
+        ],
+      ),
+    );
+    if (id == null) return;
+    final p = await loadProject(id);
+    if (p == null) return;
+    final n = await _ask('ڈیزائن کا نام', p.title, ok: 'محفوظ کریں');
+    if (n == null) return;
+    final d = clonePaper(p);
+    d.title = n.isEmpty ? p.title : n;
+    await saveProject(d, dir: 'designs');
+    if (mounted) toast(context, 'ڈیزائن محفوظ ہو گیا');
+    _load();
+  }
+
+  Future<void> _preview(Paper p) async {
+    await ensureFonts(p);
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: SizedBox(
+          width: 260,
+          height: 400,
+          child: Stack(
+            children: [
+              Positioned.fill(child: CustomPaint(painter: _MiniPainter(p))),
+              Positioned(
+                top: 4,
+                left: 4,
+                child: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _rename(String id, String dir, String old) async {
+    final n = await _ask('نام تبدیل کریں', old);
+    if (n == null || n.isEmpty) return;
+    final p = await loadProject(id, dir: dir);
+    if (p == null) return;
+    p.title = n;
+    await saveProject(p, dir: dir);
+    _load();
+  }
+
+  Future<void> _dup(String id, String dir) async {
+    await duplicateProject(id, dir: dir);
+    if (mounted) toast(context, 'نقل بن گئی');
+    _load();
+  }
+
+  Future<void> _del(String id, String dir, String title) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف کریں؟'),
+        content: Text('"$title" ہمیشہ کے لیے مٹ جائے گا۔'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('نہیں')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف کریں')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await deleteProject(id, dir: dir);
+    _load();
+  }
+
+  Future<void> _editDesign(String id) async {
+    final p = await loadProject(id, dir: 'designs');
+    if (p == null) return;
+    await ensureFonts(p);
+    if (!mounted) return;
+    await _openEditor(p, 'designs');
+  }
+
+  // ---------------- نیا شمارہ ----------------
+  Future<void> _newIssue({String? designId}) async {
+    var id = designId;
+    if (id == null) {
+      if (designs.isEmpty) {
+        toast(context, 'پہلے "میرے ڈیزائن" میں کوئی ڈیزائن محفوظ کریں');
+        return;
+      }
+      id = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('کون سے ڈیزائن سے شمارہ بنانا ہے؟'),
+          children: [
+            for (final m in designs)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, m['id'] as String),
+                child: Text('${m['title'] ?? 'ڈیزائن'}'),
+              ),
+          ],
+        ),
+      );
+    }
+    if (id == null) return;
+    final base = await loadProject(id, dir: 'designs');
+    if (base == null) return;
+    final nameC = TextEditingController(text: '${base.title} — آج کا اخبار');
+    final dateC = TextEditingController(text: todayText());
+    final dayC = TextEditingController(text: todayDay());
+    final issueC = TextEditingController(text: base.m.issue);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('نیا شمارہ'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameC, decoration: const InputDecoration(labelText: 'شمارے کا نام')),
+              TextField(controller: dateC, decoration: const InputDecoration(labelText: 'تاریخ')),
+              TextField(controller: dayC, decoration: const InputDecoration(labelText: 'دن')),
+              TextField(controller: issueC, decoration: const InputDecoration(labelText: 'جلد / شمارہ نمبر')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('منسوخ')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('شمارہ بنائیں')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final p = clonePaper(base);
+    p.title = nameC.text.trim().isEmpty ? base.title : nameC.text.trim();
+    p.m.date = dateC.text.trim();
+    p.m.day = dayC.text.trim();
+    p.m.issue = issueC.text.trim();
+    await ensureFonts(p);
+    await saveProject(p, dir: 'issues');
+    if (!mounted) return;
+    await _openEditor(p, 'issues');
+  }
+
+  Future<void> _openIssue(String id) async {
+    final p = await loadProject(id, dir: 'issues');
+    if (p == null) {
+      if (mounted) toast(context, 'شمارہ کھل نہیں سکا');
+      return;
+    }
+    await ensureFonts(p);
+    if (!mounted) return;
+    await _openEditor(p, 'issues');
+  }
+
+  // ---------------- فہرستیں ----------------
+  bool _match(String t) => q.isEmpty || t.contains(q);
+
+  List<Map<String, dynamic>> _sorted(List<Map<String, dynamic>> l, {String prefix = ''}) {
+    final r = l.where((m) => _match('${m['title'] ?? ''}')).toList();
+    r.sort((a, b) {
+      final fa = favs.contains('$prefix${a['id']}') ? 0 : 1;
+      final fb = favs.contains('$prefix${b['id']}') ? 0 : 1;
+      if (fa != fb) return fa - fb;
+      if (byName) return '${a['title']}'.compareTo('${b['title']}');
+      return ((b['updated'] ?? 0) as num).compareTo((a['updated'] ?? 0) as num);
+    });
+    return r;
+  }
+
+  String _when(num ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms.toInt());
+    return '${d.day}-${d.month}-${d.year}';
+  }
+
+  Widget _templatesTab() {
+    final idx = [
+      for (var k = 0; k < kEditionNames.length; k++)
+        if (_match(kEditionNames[k])) k
+    ];
+    idx.sort((a, b) {
+      final fa = favs.contains('t$a') ? 0 : 1;
+      final fb = favs.contains('t$b') ? 0 : 1;
+      if (fa != fb) return fa - fb;
+      return a - b;
+    });
+    return ListView(
+      padding: const EdgeInsets.all(10),
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('اصل ٹیمپلیٹ کبھی نہیں بدلتا۔ چننے پر اس کی نئی کاپی بنتی ہے اور کاپی میں تبدیلی ہوتی ہے۔'),
+        ),
+        for (final k in idx)
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(8),
+              leading: k >= 7
+                  ? SizedBox(
+                      width: 54,
+                      height: 80,
+                      child: CustomPaint(painter: _MiniPainter(_sample(k))),
+                    )
+                  : const CircleAvatar(
+                      backgroundColor: kGreen,
+                      child: Icon(Icons.newspaper, color: Colors.white),
+                    ),
+              title: Text('${k + 1}۔ ${kEditionNames[k]}'),
+              subtitle: const Text('ٹیپ کریں: نئی کاپی بنا کر ایڈیٹنگ شروع'),
+              trailing: IconButton(
+                icon: Icon(favs.contains('t$k') ? Icons.star : Icons.star_border,
+                    color: Colors.amber[800]),
+                onPressed: () => _toggleFav('t$k'),
+              ),
+              onTap: () => _useTemplate(k),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _designsTab() {
+    final l = _sorted(designs, prefix: 'd');
+    return ListView(
+      padding: const EdgeInsets.all(10),
+      children: [
+        FilledButton.icon(
+          onPressed: _saveFromProject,
+          icon: const Icon(Icons.bookmark_add),
+          label: const Text('نیا ڈیزائن محفوظ کریں (اپنے اخبار سے)'),
+        ),
+        const SizedBox(height: 4),
+        const Text('ایڈیٹر میں اوپر والے "بک مارک" بٹن سے بھی ڈیزائن محفوظ ہوتا ہے۔'),
+        const SizedBox(height: 8),
+        if (l.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('ابھی کوئی ڈیزائن محفوظ نہیں')),
+          ),
+        for (final m in l)
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(
+                  backgroundColor: kGreen,
+                  child: Icon(Icons.dashboard_customize, color: Colors.white)),
+              title: Text('${m['title']}'),
+              subtitle: Text('${m['pages']} صفحات — ${_when((m['updated'] ?? 0) as num)}'),
+              onTap: () => _newIssue(designId: m['id'] as String),
+              trailing: PopupMenuButton<String>(
+                onSelected: (v) async {
+                  final id = m['id'] as String;
+                  if (v == 'fav') _toggleFav('d$id');
+                  if (v == 'issue') _newIssue(designId: id);
+                  if (v == 'edit') _editDesign(id);
+                  if (v == 'prev') {
+                    final p = await loadProject(id, dir: 'designs');
+                    if (p != null) _preview(p);
+                  }
+                  if (v == 'ren') _rename(id, 'designs', '${m['title']}');
+                  if (v == 'dup') _dup(id, 'designs');
+                  if (v == 'del') _del(id, 'designs', '${m['title']}');
+                },
+                itemBuilder: (c) => [
+                  PopupMenuItem(value: 'issue', child: const Text('اس سے نیا اخبار/شمارہ بنائیں')),
+                  PopupMenuItem(value: 'edit', child: const Text('ڈیزائن میں ترمیم')),
+                  PopupMenuItem(value: 'prev', child: const Text('پری ویو')),
+                  PopupMenuItem(
+                      value: 'fav',
+                      child: Text(favs.contains('d${m['id']}') ? 'پسندیدہ سے ہٹائیں' : 'پسندیدہ میں شامل کریں')),
+                  PopupMenuItem(value: 'ren', child: const Text('نام تبدیل کریں')),
+                  PopupMenuItem(value: 'dup', child: const Text('نقل بنائیں')),
+                  PopupMenuItem(value: 'del', child: const Text('حذف کریں')),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _issuesTab() {
+    final l = _sorted(issues);
+    return ListView(
+      padding: const EdgeInsets.all(10),
+      children: [
+        FilledButton.icon(
+          onPressed: () => _newIssue(),
+          icon: const Icon(Icons.add),
+          label: const Text('نیا شمارہ بنائیں (محفوظ ڈیزائن سے)'),
+        ),
+        const SizedBox(height: 8),
+        if (l.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('ابھی کوئی شمارہ نہیں')),
+          ),
+        for (final m in l)
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(
+                  backgroundColor: kGreen,
+                  child: Icon(Icons.newspaper, color: Colors.white)),
+              title: Text('${m['title']}'),
+              subtitle: Text('${m['date'] ?? ''}   ${m['issue'] ?? ''}   (${m['pages']} صفحات)'),
+              onTap: () => _openIssue(m['id'] as String),
+              trailing: PopupMenuButton<String>(
+                onSelected: (v) {
+                  final id = m['id'] as String;
+                  if (v == 'open') _openIssue(id);
+                  if (v == 'ren') _rename(id, 'issues', '${m['title']}');
+                  if (v == 'dup') _dup(id, 'issues');
+                  if (v == 'del') _del(id, 'issues', '${m['title']}');
+                },
+                itemBuilder: (c) => [
+                  PopupMenuItem(value: 'open', child: const Text('کھولیں / PDF بنائیں')),
+                  PopupMenuItem(value: 'ren', child: const Text('نام تبدیل کریں')),
+                  PopupMenuItem(value: 'dup', child: const Text('نقل بنائیں')),
+                  PopupMenuItem(value: 'del', child: const Text('حذف کریں')),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 3,
+      initialIndex: widget.initialTab,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('میری اخباری لائبریری'),
+          actions: [
+            IconButton(
+              tooltip: byName ? 'تاریخ کے حساب سے' : 'نام کے حساب سے',
+              icon: Icon(byName ? Icons.sort_by_alpha : Icons.schedule),
+              onPressed: () => setState(() => byName = !byName),
+            ),
+          ],
+          bottom: const TabBar(
+            isScrollable: true,
+            tabs: [
+              Tab(text: 'اصل ٹیمپلیٹس'),
+              Tab(text: 'میرے محفوظ ڈیزائن'),
+              Tab(text: 'آج کے اور سابقہ شمارے'),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+              child: TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'نام سے تلاش کریں',
+                ),
+                onChanged: (v) => setState(() => q = v.trim()),
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [_templatesTab(), _designsTab(), _issuesTab()],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
