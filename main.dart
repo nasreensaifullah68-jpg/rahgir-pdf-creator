@@ -2329,6 +2329,9 @@ const List<String> kEditionNames = [
   'روزنامہ طرز 3: سیاہ و سفید (8 صفحات)',
   'روزنامہ طرز 4: سبز نام، گہری نیلی پٹیاں (8 صفحات)',
   'روزنامہ طرز 5: مکمل اخباری پہلا صفحہ (جلی سرخی، تصویری پٹیاں) (8 صفحات)',
+  'روزنامہ طرز 6: اشتہار اور اہم خبروں والا پہلا صفحہ (8 صفحات)',
+  'روزنامہ طرز 7: سرخ پٹی اور تصویری خبروں والا پہلا صفحہ (8 صفحات)',
+  'روزنامہ طرز 8: چھوٹی تصاویر اور بڑی جلی سرخی والا پہلا صفحہ (8 صفحات)',
 ];
 
 Block _author(int span, String head, Color c) {
@@ -2452,6 +2455,89 @@ List<Band> _denseRows(int v, Color c) {
   }
 }
 
+List<Band> _frontRows(int v, Color bar, Band Function(int, List<Block>) r) {
+  const red = Color(0xFFC62828);
+    Block small(String h) => _bar(2, red, head: h, hs: 15, photo: true, n: 2, pf: 3)
+      ..bodySize = 10;
+    final big0 = newStory(8, head: 'جلی سرخی: آج کی سب سے بڑی خبر یہاں لکھیں', hs: 84, n: 3)
+      ..headAlign = 1
+      ..bodySize = 12;
+    if (v == 0) return [
+      r(6, [
+        _bar(5, bar, head: 'اوپر کی نمایاں سرخی یہاں لکھیں', hs: 30, n: 4),
+        newAd(3),
+      ]),
+      r(7, [small('خاص خبر 1'), small('خاص خبر 2'), small('خاص خبر 3'), small('خاص خبر 4')]),
+      r(9, [big0]),
+      r(10, [
+        _bar(2, bar, photo: true, hs: 17, n: 5),
+        _bar(4, bar, photo: true, hs: 30, cols: 2, n: 8, pf: 4),
+        _bar(2, bar, hs: 18, n: 5, photo: true),
+      ]),
+      r(8, [
+        _bar(2, bar, photo: true, hs: 18, n: 4),
+        _bar(3, bar, photo: true, hs: 24, n: 4),
+        _bar(3, bar, hs: 24, n: 5),
+      ]),
+      r(8, [
+        _bar(3, bar, hs: 24, photo: true, n: 4),
+        _bar(2, bar, hs: 18, n: 4),
+        _bar(3, bar, hs: 24, photo: true, cols: 1, n: 4),
+      ]),
+      r(8, [
+        _bar(2, bar, photo: true, hs: 18, n: 3),
+        _bar(2, bar, photo: true, hs: 18, n: 3),
+        _bar(2, bar, photo: true, hs: 18, n: 3),
+        _bar(2, bar, photo: true, hs: 18, n: 3),
+      ]),
+    ];
+  Block big(String h, double hs) => newStory(8, head: h, hs: hs, n: 3)
+    ..headAlign = 1
+    ..bodySize = 12;
+  Block sm(int span, {bool photo = true, double hs = 18, int n = 4}) =>
+      _bar(span, bar, photo: photo, hs: hs, n: n);
+  if (v == 1) {
+    return [
+      r(5, [newAd(2), _bar(6, bar, head: 'اوپر کی خاص خبر', hs: 22, n: 3)]),
+      r(6, [_bar(8, bar, head: 'پوری چوڑائی کی سرخی یہاں لکھیں', hs: 50, n: 2)]),
+      r(15, [
+        newStory(2, head: 'اہم خبریں', hs: 18, n: 12)
+          ..boxed = true
+          ..bodySize = 10.5,
+        big('جلی سرخی: آج کی سب سے بڑی خبر', 96),
+      ]),
+      r(5, [_bar(8, bar, head: 'ذیلی بڑی سرخی یہاں لکھیں', hs: 30, n: 2)]),
+      r(22, [newAd(3), sm(3, hs: 26, n: 8), sm(2, photo: false, n: 8)]),
+      r(9, [sm(3, hs: 22), sm(2, photo: false), sm(3, hs: 22)]),
+      r(7, [newAd(8)]),
+    ];
+  }
+  if (v == 2) {
+    return [
+      r(4, [_bar(8, red, head: 'سرخ پٹی کی سرخی یہاں لکھیں', hs: 22, n: 1)]),
+      r(8, [_bar(8, bar, head: 'پوری چوڑائی کی سرخی یہاں لکھیں', hs: 46, n: 3)]),
+      r(12, [sm(3, hs: 22, n: 3), sm(5, hs: 30, n: 5)]),
+      r(15, [
+        newStory(2, head: 'اہم خبریں', hs: 16, n: 10)
+          ..boxed = true
+          ..bodySize = 10.5,
+        big('جلی سرخی: آج کی سب سے بڑی خبر', 80),
+      ]),
+      r(9, [sm(3, hs: 22), sm(5, hs: 28, n: 5)]),
+      r(9, [sm(5, hs: 28, n: 5), sm(3, hs: 22)]),
+      r(8, [sm(2, hs: 14, n: 2), sm(2, hs: 14, n: 2), sm(2, hs: 14, n: 2), sm(2, hs: 14, n: 2)]),
+    ];
+  }
+  return [
+    r(5, [sm(2, hs: 12, n: 1), sm(2, hs: 12, n: 1), sm(2, hs: 12, n: 1), sm(2, hs: 12, n: 1)]),
+    r(7, [_bar(8, bar, head: 'پوری چوڑائی کی سرخی یہاں لکھیں', hs: 34, n: 3)]),
+    r(16, [sm(2, hs: 16, n: 6), big('جلی سرخی: آج کی سب سے بڑی خبر', 100)]),
+    r(10, [sm(2, hs: 18), sm(4, hs: 28, n: 6), sm(2, hs: 18)]),
+    r(9, [sm(3, hs: 22), sm(2, photo: false), sm(3, hs: 22)]),
+    r(9, [sm(2, hs: 18), sm(3, hs: 22), sm(3, hs: 22)]),
+  ];
+}
+
 void _applyDense(Paper p, int kind) {
   final m = p.m;
   p.cols = 8;
@@ -2544,41 +2630,7 @@ void _applyDense(Paper p, int kind) {
     Band(flex: 18, blocks: [newAd(8)]),
   ]));
   if (front) {
-    const red = Color(0xFFC62828);
-    Block small(String h) => _bar(2, red, head: h, hs: 15, photo: true, n: 2, pf: 3)
-      ..bodySize = 10;
-    final big = newStory(8, head: 'جلی سرخی: آج کی سب سے بڑی خبر یہاں لکھیں', hs: 84, n: 3)
-      ..headAlign = 1
-      ..bodySize = 12;
-    pages[0] = NPage(rows: [
-      r(6, [
-        _bar(5, bar, head: 'اوپر کی نمایاں سرخی یہاں لکھیں', hs: 30, n: 4),
-        newAd(3),
-      ]),
-      r(7, [small('خاص خبر 1'), small('خاص خبر 2'), small('خاص خبر 3'), small('خاص خبر 4')]),
-      r(9, [big]),
-      r(10, [
-        _bar(2, bar, photo: true, hs: 17, n: 5),
-        _bar(4, bar, photo: true, hs: 30, cols: 2, n: 8, pf: 4),
-        _bar(2, bar, hs: 18, n: 5, photo: true),
-      ]),
-      r(8, [
-        _bar(2, bar, photo: true, hs: 18, n: 4),
-        _bar(3, bar, photo: true, hs: 24, n: 4),
-        _bar(3, bar, hs: 24, n: 5),
-      ]),
-      r(8, [
-        _bar(3, bar, hs: 24, photo: true, n: 4),
-        _bar(2, bar, hs: 18, n: 4),
-        _bar(3, bar, hs: 24, photo: true, cols: 1, n: 4),
-      ]),
-      r(8, [
-        _bar(2, bar, photo: true, hs: 18, n: 3),
-        _bar(2, bar, photo: true, hs: 18, n: 3),
-        _bar(2, bar, photo: true, hs: 18, n: 3),
-        _bar(2, bar, photo: true, hs: 18, n: 3),
-      ]),
-    ]);
+    pages[0] = NPage(rows: _frontRows(kind - 7, bar, r));
     p.m.color = _white;
     p.m.nameColor = _black;
     p.m.banner = '';
@@ -4920,8 +4972,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               _tile(Icons.folder, 'پروجیکٹس', 'محفوظ فائلیں',
                                   () => const ProjectsScreen()),
                               _tile(Icons.dashboard_customize, 'ٹیمپلیٹس',
-                                  'تیار ڈیزائن',
-                                  () => const ProjectsScreen(autoNew: true)),
+                                  'تیار اخبار',
+                                  () => const TemplatesScreen()),
                             ]),
                             Row(children: [
                               _tile(Icons.menu_book, 'کتاب', 'تیار کریں',
@@ -5771,6 +5823,176 @@ class _NewsEditScreenState extends State<NewsEditScreen> {
             icon: const Icon(Icons.save),
             label: const Text('خبر محفوظ کریں'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// تیار شدہ اخبارات کے نمونے (ٹیمپلیٹس)
+const List<String> kTemplateTitles = [
+  'نمونہ 1: تصویری خبروں والا مکمل اخبار',
+  'نمونہ 2: اشتہار اور اہم خبروں والا اخبار',
+  'نمونہ 3: سرخ پٹی اور بڑی تصاویر والا اخبار',
+  'نمونہ 4: چھوٹی تصاویر اور جلی سرخی والا اخبار',
+];
+
+class _MiniPainter extends CustomPainter {
+  _MiniPainter(this.paper);
+  final Paper paper;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
+    final pg = paper.pages.first;
+    var y = 3.0;
+    final mastH = size.height * 0.13;
+    canvas.drawRect(
+        Rect.fromLTWH(3, y, size.width - 6, mastH),
+        Paint()..color = const Color(0xFF2E7D32).withOpacity(0.85));
+    y += mastH + 3;
+    final total = pg.rows.fold<int>(0, (a, r) => a + r.flex);
+    final avail = size.height - y - 3;
+    for (final r in pg.rows) {
+      final h = avail * r.flex / total;
+      final w = r.blocks.fold<double>(0, (a, b) => a + b.weight);
+      var x = size.width - 3;
+      for (final b in r.blocks) {
+        final bw = (size.width - 6) * b.weight / w;
+        final rect = Rect.fromLTWH(x - bw + 1, y + 1, bw - 2, h - 2);
+        canvas.drawRect(
+            rect,
+            Paint()
+              ..color = b.photo
+                  ? const Color(0xFF90A4AE)
+                  : (b.dark ? const Color(0xFF455A64) : const Color(0xFFCFD8DC)));
+        x -= bw;
+      }
+      y += h;
+    }
+    canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = Colors.black26);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+class TemplatesScreen extends StatefulWidget {
+  const TemplatesScreen({super.key});
+
+  @override
+  State<TemplatesScreen> createState() => _TemplatesScreenState();
+}
+
+class _TemplatesScreenState extends State<TemplatesScreen> {
+  late final List<Paper> samples;
+
+  @override
+  void initState() {
+    super.initState();
+    samples = [
+      for (var k = 7; k <= 10; k++)
+        () {
+          final p = makePaper('نمونہ', null);
+          applyEdition(p, k);
+          return p;
+        }(),
+    ];
+  }
+
+  Future<void> _use(int i) async {
+    final c = TextEditingController(text: 'میرا اخبار');
+    final title = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(kTemplateTitles[i]),
+        content: TextField(
+          controller: c,
+          decoration: const InputDecoration(labelText: 'اخبار کا نام'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('منسوخ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, c.text.trim()),
+              child: const Text('یہ نمونہ استعمال کریں')),
+        ],
+      ),
+    );
+    if (title == null) return;
+    final mast = await loadMastTemplate();
+    final p = makePaper(title.isEmpty ? 'میرا اخبار' : title, mast);
+    applyEdition(p, 7 + i);
+    await ensureFonts(p);
+    fixOverflow(p);
+    await saveProject(p);
+    if (!mounted) return;
+    await Navigator.push(
+        context, MaterialPageRoute(builder: (_) => NewspaperScreen(paper: p)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('ٹیمپلیٹس / تیار اخبار')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+              'کوئی نمونہ چنیں۔ پورا اخبار (8 صفحات) بنا بنایا کھلے گا۔ پھر خبر، سرخی، تصویر، لوگو اور اخبار کا نام اپنی مرضی سے بدلیں یا حذف کریں۔',
+            ),
+          ),
+          for (var i = 0; i < samples.length; i++)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: InkWell(
+                onTap: () => _use(i),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 120,
+                        height: 190,
+                        child: CustomPaint(painter: _MiniPainter(samples[i])),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: kGreen,
+                              child: Text('${i + 1}',
+                                  style: const TextStyle(color: Colors.white)),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(kTemplateTitles[i],
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 6),
+                            const Text('8 صفحات، گھنے کالم، تصاویر کی جگہیں، اشتہار'),
+                            const SizedBox(height: 8),
+                            FilledButton.icon(
+                              onPressed: () => _use(i),
+                              icon: const Icon(Icons.check),
+                              label: const Text('استعمال کریں'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
