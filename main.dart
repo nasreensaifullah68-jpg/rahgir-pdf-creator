@@ -2328,6 +2328,7 @@ const List<String> kEditionNames = [
   'روزنامہ طرز 2: سبز نام، نیلی پٹیاں (8 صفحات)',
   'روزنامہ طرز 3: سیاہ و سفید (8 صفحات)',
   'روزنامہ طرز 4: سبز نام، گہری نیلی پٹیاں (8 صفحات)',
+  'روزنامہ طرز 5: مکمل اخباری پہلا صفحہ (جلی سرخی، تصویری پٹیاں) (8 صفحات)',
 ];
 
 Block _author(int span, String head, Color c) {
@@ -2466,7 +2467,8 @@ void _applyDense(Paper p, int kind) {
     Color(0xFF000000),
     Color(0xFF1A237E),
   ];
-  final k = kind - 3;
+  final front = kind >= 7;
+  final k = front ? 0 : kind - 3;
   final bar = barColors[k];
   m.color = mastColors[k];
   m.nameColor = _white;
@@ -2541,6 +2543,46 @@ void _applyDense(Paper p, int kind) {
     ..._denseRows(0, bar).take(3),
     Band(flex: 18, blocks: [newAd(8)]),
   ]));
+  if (front) {
+    const red = Color(0xFFC62828);
+    Block small(String h) => _bar(2, red, head: h, hs: 15, photo: true, n: 2, pf: 3)
+      ..bodySize = 10;
+    final big = newStory(8, head: 'جلی سرخی: آج کی سب سے بڑی خبر یہاں لکھیں', hs: 84, n: 3)
+      ..headAlign = 1
+      ..bodySize = 12;
+    pages[0] = NPage(rows: [
+      r(6, [
+        _bar(5, bar, head: 'اوپر کی نمایاں سرخی یہاں لکھیں', hs: 30, n: 4),
+        newAd(3),
+      ]),
+      r(7, [small('خاص خبر 1'), small('خاص خبر 2'), small('خاص خبر 3'), small('خاص خبر 4')]),
+      r(9, [big]),
+      r(10, [
+        _bar(2, bar, photo: true, hs: 17, n: 5),
+        _bar(4, bar, photo: true, hs: 30, cols: 2, n: 8, pf: 4),
+        _bar(2, bar, hs: 18, n: 5, photo: true),
+      ]),
+      r(8, [
+        _bar(2, bar, photo: true, hs: 18, n: 4),
+        _bar(3, bar, photo: true, hs: 24, n: 4),
+        _bar(3, bar, hs: 24, n: 5),
+      ]),
+      r(8, [
+        _bar(3, bar, hs: 24, photo: true, n: 4),
+        _bar(2, bar, hs: 18, n: 4),
+        _bar(3, bar, hs: 24, photo: true, cols: 1, n: 4),
+      ]),
+      r(8, [
+        _bar(2, bar, photo: true, hs: 18, n: 3),
+        _bar(2, bar, photo: true, hs: 18, n: 3),
+        _bar(2, bar, photo: true, hs: 18, n: 3),
+        _bar(2, bar, photo: true, hs: 18, n: 3),
+      ]),
+    ]);
+    p.m.color = _white;
+    p.m.nameColor = _black;
+    p.m.banner = '';
+  }
   p.pages = pages;
 }
 
