@@ -1069,6 +1069,7 @@ class Block {
     this.letterSp = 0,
     this.tbl = '',
     this.shape = 0,
+    this.tag = '',
     this.wordSp = 0,
     this.headBold = true,
     this.bodyBold = false,
@@ -1093,7 +1094,7 @@ class Block {
     List<Uint8List>? extra,
   }) : extra = extra ?? [];
 
-  String headline, subhead, body, caption, byline, tbl;
+  String headline, subhead, body, caption, byline, tbl, tag;
   int span, bodyCols, shape;
   double headSize, bodySize, lineH, letterSp, wordSp;
   bool headBold, bodyBold, dark, boxed, photo, fill;
@@ -1125,6 +1126,7 @@ class Block {
         letterSp: letterSp,
         tbl: tbl,
         shape: shape,
+        tag: tag,
         wordSp: wordSp,
         headBold: headBold,
         bodyBold: bodyBold,
@@ -1163,6 +1165,7 @@ class Block {
         'letterSp': letterSp,
         'tbl': tbl,
         'shape': shape,
+        'tag': tag,
         'wordSp': wordSp,
         'headBold': headBold,
         'bodyBold': bodyBold,
@@ -1201,6 +1204,7 @@ class Block {
         letterSp: _dbl(j['letterSp'], 0),
         tbl: _str(j['tbl']),
         shape: _int(j['shape'], 0),
+        tag: _str(j['tag']),
         wordSp: _dbl(j['wordSp'], 0),
         headBold: _bool(j['headBold'], true),
         bodyBold: _bool(j['bodyBold'], false),
@@ -4105,6 +4109,27 @@ class PaperView extends StatelessWidget {
     final hc = b.dark ? (b.headColor ?? Colors.white) : (b.headColor ?? tc);
 
     final kids = <Widget>[];
+    if (b.tag.isNotEmpty) {
+      kids.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD32F2F),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                b.tag,
+                style: nast(12, bold: true, color: Colors.white, height: 1.5),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     if (b.headline.isNotEmpty) {
       kids.add(
         Container(
@@ -4714,6 +4739,29 @@ class _BlockEditorState extends State<BlockEditor> {
               touch();
             }),
           ],
+          chipsRow(
+              'ٹیگ (سرخی کے اوپر سرخ پٹی)',
+              ['کوئی نہیں', 'بریکنگ نیوز', 'خصوصی رپورٹ', 'ایکسکلوزو', 'تازہ ترین', 'اہم خبر'],
+              const ['', 'بریکنگ نیوز', 'خصوصی رپورٹ', 'ایکسکلوزو', 'تازہ ترین', 'اہم خبر']
+                  .indexOf(b.tag)
+                  .clamp(0, 5)
+                  .toInt(), (i) {
+            b.tag = const ['', 'بریکنگ نیوز', 'خصوصی رپورٹ', 'ایکسکلوزو', 'تازہ ترین', 'اہم خبر'][i];
+            touch();
+          }),
+          OutlinedButton.icon(
+            onPressed: () {
+              final r = math.Random();
+              b.headline = kSampleHeads[r.nextInt(kSampleHeads.length)];
+              b.body = kSampleBodies[r.nextInt(kSampleBodies.length)];
+              head.text = b.headline;
+              body.text = b.body;
+              touch();
+            },
+            icon: const Icon(Icons.auto_fix_high),
+            label: const Text('نمونہ سرخی اور خبر ڈالیں'),
+          ),
+          const SizedBox(height: 8),
           editField(head, 'سرخی', (v) {
             b.headline = v;
             widget.onChanged();
@@ -5702,14 +5750,25 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 ),
                 const SizedBox(height: 10),
                 const Text('مکمل شمارہ نمونہ (اختیاری):'),
-                Wrap(
-                  spacing: 6,
+                Row(
                   children: [
-                    for (var k = 0; k < kEditionNames.length; k++)
-                      ChoiceChip(
-                        label: Text(kEditionNames[k]),
-                        selected: edition == k,
-                        onSelected: (v) => setS(() => edition = v ? k : -1),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final k = await pickEditionVisual(ctx);
+                          if (k != null) setS(() => edition = k);
+                        },
+                        icon: const Icon(Icons.grid_view),
+                        label: Text(edition < 0
+                            ? 'تیار اخبار چنیں (تصویر دیکھ کر)'
+                            : '${edition + 1}۔ ${shortEditionName(edition)}'),
+                      ),
+                    ),
+                    if (edition >= 0)
+                      IconButton(
+                        tooltip: 'ہٹائیں',
+                        onPressed: () => setS(() => edition = -1),
+                        icon: const Icon(Icons.close),
                       ),
                   ],
                 ),
@@ -6361,9 +6420,13 @@ class _MiniPainter extends CustomPainter {
     final pg = paper.pages.first;
     var y = 3.0;
     final mastH = size.height * 0.13;
+    final mc = paper.m.color;
     canvas.drawRect(
         Rect.fromLTWH(3, y, size.width - 6, mastH),
-        Paint()..color = const Color(0xFF2E7D32).withOpacity(0.85));
+        Paint()
+          ..color = mc.computeLuminance() > 0.85
+              ? const Color(0xFFBDBDBD)
+              : mc.withOpacity(0.9));
     y += mastH + 3;
     final total = pg.rows.fold<int>(0, (a, r) => a + r.flex);
     final avail = size.height - y - 3;
@@ -6379,7 +6442,7 @@ class _MiniPainter extends CustomPainter {
             Paint()
               ..color = b.photo
                   ? const Color(0xFF90A4AE)
-                  : (b.dark ? const Color(0xFF455A64) : const Color(0xFFCFD8DC)));
+                  : (b.dark ? b.color.withOpacity(0.75) : const Color(0xFFCFD8DC)));
         x -= bw;
       }
       y += h;
@@ -6680,6 +6743,13 @@ class _NewspaperScreenState extends State<NewspaperScreen>
       _deselect();
       _refresh();
       toast(context, 'نمونہ خبریں بھر گئیں۔ اب ہر خبر پر ٹیپ کر کے بدلیں');
+    } else if (v == 'today') {
+      paper.m.date = todayText();
+      paper.m.day = todayDay();
+      paper.m.hijri = hijriToday();
+      _deselect();
+      _refresh();
+      toast(context, 'آج کی تاریخ لگ گئی (ہجری تاریخ تقریبی ہے، ضرورت ہو تو بدل لیں)');
     } else if (v == 'names') {
       final n = await showNameIdeas(context);
       if (n != null) {
@@ -7768,17 +7838,13 @@ class _NewspaperScreenState extends State<NewspaperScreen>
         const SizedBox(height: 12),
         const Text('مکمل شمارہ نمونے کے مطابق بنائیں:'),
         const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (var k = 0; k < kEditionNames.length; k++)
-              ActionChip(
-                avatar: const Icon(Icons.auto_awesome, size: 18),
-                label: Text(kEditionNames[k]),
-                onPressed: () => _applyEditionUI(k),
-              ),
-          ],
+        FilledButton.icon(
+          onPressed: () async {
+            final k = await pickEditionVisual(context);
+            if (k != null) _applyEditionUI(k);
+          },
+          icon: const Icon(Icons.grid_view),
+          label: const Text('نمونے تصویر میں دیکھ کر چنیں'),
         ),
         const SizedBox(height: 12),
         const Text('اخبار کا ڈیزائن بدلیں (رنگ، ماسٹ ہیڈ، پس منظر):'),
@@ -7975,6 +8041,7 @@ class _NewspaperScreenState extends State<NewspaperScreen>
               PopupMenuItem(value: 'find', child: Text('لفظ تلاش / تبدیل کریں')),
               PopupMenuItem(value: 'stats', child: Text('الفاظ اور صفحات کی گنتی')),
               PopupMenuItem(value: 'sample', child: Text('نمونہ خبریں بھریں (حقیقت نما)')),
+              PopupMenuItem(value: 'today', child: Text('آج کی تاریخ (عیسوی اور ہجری) لگائیں')),
               PopupMenuItem(value: 'names', child: Text('اخبار کے نام کی تجاویز')),
               PopupMenuItem(value: 'toc', child: Text('فہرست مضامین بنائیں / تازہ کریں')),
               PopupMenuItem(value: 'footnote', child: Text('فٹ نوٹ / حواشی کا خانہ')),
@@ -8867,25 +8934,59 @@ class _LibraryScreenState extends State<LibraryScreen> {
           padding: EdgeInsets.only(bottom: 8),
           child: Text('اصل ٹیمپلیٹ کبھی نہیں بدلتا۔ چننے پر اس کی نئی کاپی بنتی ہے اور کاپی میں تبدیلی ہوتی ہے۔'),
         ),
-        for (final k in idx)
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.all(8),
-              leading: SizedBox(
-                width: 54,
-                height: 80,
-                child: CustomPaint(painter: _MiniPainter(_sample(k))),
+        GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 2,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.58,
+          children: [
+            for (final k in idx)
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _useTemplate(k),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: SizedBox.expand(
+                            child: CustomPaint(
+                                painter: _MiniPainter(_sample(k))),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          '${k + 1}۔ ${shortEditionName(k)}',
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            icon: Icon(
+                                favs.contains('t$k')
+                                    ? Icons.star
+                                    : Icons.star_border,
+                                color: Colors.amber[800]),
+                            onPressed: () => _toggleFav('t$k'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              title: Text('${k + 1}۔ ${kEditionNames[k]}'),
-              subtitle: const Text('ٹیپ کریں: نئی کاپی بنا کر ایڈیٹنگ شروع'),
-              trailing: IconButton(
-                icon: Icon(favs.contains('t$k') ? Icons.star : Icons.star_border,
-                    color: Colors.amber[800]),
-                onPressed: () => _toggleFav('t$k'),
-              ),
-              onTap: () => _useTemplate(k),
-            ),
-          ),
+          ],
+        ),
       ],
     );
   }
@@ -9413,7 +9514,7 @@ int buildToc(Paper p, int insertAt) {
   var at = p.pages.indexWhere((e) => e.section == kTocSection);
   final fresh = at < 0;
   if (fresh) {
-    at = insertAt.clamp(0, p.pages.length);
+    at = insertAt.clamp(0, p.pages.length).toInt();
   }
   final lines = <String>[];
   for (var i = 0; i < p.pages.length; i++) {
@@ -9666,10 +9767,15 @@ bool _isDefaultBody(String s) => s.startsWith(kFiller.substring(0, 24));
 /// (صارف کی لکھی ہوئی چیز کو نہیں چھیڑتا)
 void fillRealistic(Paper p) {
   var hi = 0, bi = 0, ci = 0;
+  var tagged = false;
   for (final pg in p.pages) {
     for (final r in pg.rows) {
       for (final b in r.blocks) {
         if (b.shape > 0 || b.tbl.isNotEmpty || b.fill) continue;
+        if (!tagged && b.headSize >= 60 && b.tag.isEmpty) {
+          b.tag = 'اہم خبر';
+          tagged = true;
+        }
         if (b.headline == 'خبر کی سرخی یہاں لکھیں') {
           b.headline = kSampleHeads[hi % kSampleHeads.length];
           hi++;
@@ -9817,4 +9923,136 @@ Future<List<String>?> showNameIdeas(BuildContext context) {
       ),
     ),
   );
+}
+
+// ===========================================================================
+//  مرحلہ 7: ٹیمپلیٹ تصویر دیکھ کر چننا، چھوٹے نام، ہجری تاریخ
+// ===========================================================================
+
+const List<String> _hijriMonths = [
+  'محرم', 'صفر', 'ربیع الاول', 'ربیع الثانی', 'جمادی الاول', 'جمادی الثانی',
+  'رجب', 'شعبان', 'رمضان', 'شوال', 'ذوالقعدہ', 'ذوالحجہ',
+];
+
+/// تقریبی ہجری تاریخ (چاند دیکھنے کی وجہ سے ایک دن کا فرق ممکن ہے)
+String hijriToday([DateTime? t]) {
+  final n = t ?? DateTime.now();
+  final a = (14 - n.month) ~/ 12;
+  final yy = n.year + 4800 - a;
+  final mm = n.month + 12 * a - 3;
+  final jd = n.day +
+      (153 * mm + 2) ~/ 5 +
+      365 * yy +
+      yy ~/ 4 -
+      yy ~/ 100 +
+      yy ~/ 400 -
+      32045;
+  var l = jd - 1948440 + 10632;
+  final nn = (l - 1) ~/ 10631;
+  l = l - 10631 * nn + 354;
+  final j = ((10985 - l) ~/ 5316) * ((50 * l) ~/ 17719) +
+      (l ~/ 5670) * ((43 * l) ~/ 15238);
+  l = l -
+      ((30 - j) ~/ 15) * ((17719 * j) ~/ 50) -
+      (j ~/ 16) * ((15238 * j) ~/ 43) +
+      29;
+  final m = (24 * l) ~/ 709;
+  final d = l - (709 * m) ~/ 24;
+  final y = 30 * nn + j - 30;
+  final mi = (m - 1).clamp(0, 11).toInt();
+  return '$d ${_hijriMonths[mi]} $y ہجری';
+}
+
+/// ہر ٹیمپلیٹ کا آسان چھوٹا نام
+String shortEditionName(int k) {
+  const fixed = [
+    'کلاسیکل اردو روزنامہ',
+    'جدید پروفیشنل اخبار',
+    'اداریاتی و تحقیقی',
+    'سبز نام، سیاہ پٹیاں',
+    'سبز نام، نیلی پٹیاں',
+    'سیاہ و سفید',
+    'سبز نام، گہری نیلی پٹیاں',
+    'تصویری پہلا صفحہ',
+    'اشتہار اور اہم خبریں',
+    'سرخ پٹی اور تصاویر',
+    'چھوٹی تصاویر، بڑی سرخی',
+  ];
+  if (k < fixed.length) return fixed[k];
+  if (k >= 11 && k <= 30) {
+    return '${_layNames[(k - 11) % 4]} — ${_palNames[(k - 11) ~/ 4]}';
+  }
+  if (k == 31) return 'VIP لاہور بروڈشیٹ';
+  return 'گھنا قومی روزنامہ';
+}
+
+final Map<int, Paper> _thumbCache = {};
+
+Paper thumbPaper(int k) {
+  return _thumbCache.putIfAbsent(k, () {
+    final p = makePaper('نمونہ', null);
+    applyEdition(p, k);
+    return p;
+  });
+}
+
+/// تصویری فہرست: صفحے کی شکل دیکھ کر ٹیمپلیٹ چنیں
+Future<int?> pickEditionVisual(BuildContext context) {
+  return Navigator.push<int>(
+    context,
+    MaterialPageRoute(builder: (_) => const _EditionPicker()),
+  );
+}
+
+class _EditionPicker extends StatelessWidget {
+  const _EditionPicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final n = kEditionNames.length;
+    return Scaffold(
+      appBar: AppBar(title: const Text('اخبار کا نمونہ چنیں')),
+      body: GridView.builder(
+        padding: const EdgeInsets.all(10),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.58,
+        ),
+        itemCount: n,
+        itemBuilder: (ctx, k) {
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.pop(ctx, k),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: SizedBox.expand(
+                        child: CustomPaint(
+                            painter: _MiniPainter(thumbPaper(k))),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                    child: Text(
+                      '${k + 1}۔ ${shortEditionName(k)}',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
