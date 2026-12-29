@@ -6948,11 +6948,22 @@ class _NewspaperScreenState extends State<NewspaperScreen>
 
   /// گھسیٹ کر چھوڑنا: zone 0 اوپر نئی پٹی، 1 نیچے نئی پٹی، 2 بائیں، 3 دائیں
   void _drop(int fb, int fi, int tb, int ti, int zone) {
-    if (fb >= pg.rows.length || tb >= pg.rows.length) return;
+    // Drag/drop indices can become stale if a row changes during a gesture.
+    if (fb < 0 ||
+        tb < 0 ||
+        fb >= pg.rows.length ||
+        tb >= pg.rows.length) {
+      return;
+    }
     final fromBand = pg.rows[fb];
-    if (fi >= fromBand.blocks.length) return;
-    final moving = fromBand.blocks[fi];
     final toBand = pg.rows[tb];
+    if (fi < 0 ||
+        fi >= fromBand.blocks.length ||
+        ti < 0 ||
+        ti >= toBand.blocks.length) {
+      return;
+    }
+    final moving = fromBand.blocks[fi];
     final target = toBand.blocks[ti];
     if (identical(moving, target)) return;
     fromBand.blocks.removeAt(fi);
@@ -7077,7 +7088,9 @@ class _NewspaperScreenState extends State<NewspaperScreen>
         ],
       ),
     );
-    if (to == null) return;
+    if (!mounted || to == null || to < 0 || to >= paper.pages.length) {
+      return;
+    }
     final c = blk.copy();
     c.span = paper.cols;
     c.wscale = 1;
@@ -7104,7 +7117,7 @@ class _NewspaperScreenState extends State<NewspaperScreen>
         ],
       ),
     );
-    if (ok != true) return;
+    if (!mounted || ok != true) return;
     applyEdition(paper, k);
     await ensureFonts(paper);
     fixOverflow(paper);
