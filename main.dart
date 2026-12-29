@@ -2637,7 +2637,7 @@ List<Band> _frontRows(int v, Color bar, Band Function(int, List<Block>) r) {
   const red = Color(0xFFC62828);
     Block small(String h) => _bar(2, red, head: h, hs: 15, photo: true, n: 2, pf: 3)
       ..bodySize = 10;
-    final big0 = newStory(8, head: 'جلی سرخی: آج کی سب سے بڑی خبر یہاں لکھیں', hs: 84, n: 3)
+    final big0 = newStory(8, head: 'جلی سرخی: آج کی سب سے بڑی خبر یہاں لکھیں', hs: 46, n: 3)
       ..headAlign = 1
       ..bodySize = 12;
     if (v == 0) return [
@@ -2682,7 +2682,7 @@ List<Band> _frontRows(int v, Color bar, Band Function(int, List<Block>) r) {
         newStory(2, head: 'اہم خبریں', hs: 18, n: 12)
           ..boxed = true
           ..bodySize = 10.5,
-        big('جلی سرخی: آج کی سب سے بڑی خبر', 96),
+        big('جلی سرخی: آج کی سب سے بڑی خبر', 46),
       ]),
       r(5, [_bar(8, bar, head: 'ذیلی بڑی سرخی یہاں لکھیں', hs: 30, n: 2)]),
       r(22, [newAd(3), sm(3, hs: 26, n: 8), sm(2, photo: false, n: 8)]),
@@ -2699,7 +2699,7 @@ List<Band> _frontRows(int v, Color bar, Band Function(int, List<Block>) r) {
         newStory(2, head: 'اہم خبریں', hs: 16, n: 10)
           ..boxed = true
           ..bodySize = 10.5,
-        big('جلی سرخی: آج کی سب سے بڑی خبر', 80),
+        big('جلی سرخی: آج کی سب سے بڑی خبر', 42),
       ]),
       r(9, [sm(3, hs: 22), sm(5, hs: 28, n: 5)]),
       r(9, [sm(5, hs: 28, n: 5), sm(3, hs: 22)]),
@@ -2722,7 +2722,7 @@ List<Band> _frontRows(int v, Color bar, Band Function(int, List<Block>) r) {
       r(8, [_bar(8, bar, head: 'اوپر کی اہم خبر کی سرخی یہاں لکھیں', hs: 34, cols: 3, n: 6)]),
       r(13, [
         sm(2, hs: 16, n: 6),
-        head(6, 'جلی سرخی: آج کی سب سے بڑی خبر', 104),
+        head(6, 'جلی سرخی: آج کی سب سے بڑی خبر', 46),
       ]),
       r(9, [_bar(8, bar, head: 'ذیلی سرخی یہاں لکھیں', hs: 20, cols: 4, n: 12)]),
       r(14, [sm(2, hs: 18, n: 8), _bar(4, bar, photo: true, cols: 2, hs: 24, n: 10, pf: 4), sm(2, hs: 18, n: 8)]),
@@ -2751,7 +2751,7 @@ List<Band> _frontRows(int v, Color bar, Band Function(int, List<Block>) r) {
       ]),
       r(10, [
         sm(2, hs: 16, n: 5),
-        head(6, 'جلی سرخی: آج کی سب سے بڑی خبر', 100),
+        head(6, 'جلی سرخی: آج کی سب سے بڑی خبر', 46),
       ]),
       r(14, [
         sm(2, hs: 16, n: 8),
@@ -2770,7 +2770,7 @@ List<Band> _frontRows(int v, Color bar, Band Function(int, List<Block>) r) {
   return [
     r(5, [sm(2, hs: 12, n: 1), sm(2, hs: 12, n: 1), sm(2, hs: 12, n: 1), sm(2, hs: 12, n: 1)]),
     r(7, [_bar(8, bar, head: 'پوری چوڑائی کی سرخی یہاں لکھیں', hs: 34, n: 3)]),
-    r(16, [sm(2, hs: 16, n: 6), big('جلی سرخی: آج کی سب سے بڑی خبر', 100)]),
+    r(16, [sm(2, hs: 16, n: 6), big('جلی سرخی: آج کی سب سے بڑی خبر', 46)]),
     r(10, [sm(2, hs: 18), sm(4, hs: 28, n: 6), sm(2, hs: 18)]),
     r(9, [sm(3, hs: 22), sm(2, photo: false), sm(3, hs: 22)]),
     r(9, [sm(2, hs: 18), sm(3, hs: 22), sm(3, hs: 22)]),
