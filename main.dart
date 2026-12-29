@@ -5332,37 +5332,60 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Padding(
         padding: const EdgeInsets.all(5),
         child: Material(
-          color: main ? const Color(0xFF5B2A86) : const Color(0x33FFFFFF),
-          borderRadius: BorderRadius.circular(18),
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(19),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(19),
             onTap: () => _go(page),
-            child: Container(
-              height: 128,
+            child: Ink(
+              height: 124,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: main
+                      ? const [Color(0xFF8050A8), Color(0xFF43205F)]
+                      : const [Color(0xFF573477), Color(0xFF30204C)],
+                ),
+                borderRadius: BorderRadius.circular(19),
                 border: Border.all(
-                    color: main ? Colors.amber : Colors.white24,
-                    width: main ? 2 : 1),
+                    color: main ? const Color(0xFFFFD76A) : Colors.white24,
+                    width: main ? 1.7 : 1),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x26000000), blurRadius: 9,
+                      offset: Offset(0, 4)),
+                ],
               ),
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon,
-                      size: 40, color: main ? Colors.amber : Colors.white),
-                  const SizedBox(height: 8),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: main ? const Color(0x33FFD76A) : Colors.white12,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, size: 27,
+                        color: main ? const Color(0xFFFFD76A) : Colors.white),
+                  ),
+                  const SizedBox(height: 7),
                   Text(title,
                       textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(sub,
                       textAlign: TextAlign.center,
-                      style:
-                          const TextStyle(color: Colors.white70, fontSize: 12)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Color(0xFFD9CDE5), fontSize: 11)),
                 ],
               ),
             ),
@@ -5377,21 +5400,23 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Padding(
         padding: const EdgeInsets.all(4),
         child: Material(
-          color: const Color(0x33FFFFFF),
-          borderRadius: BorderRadius.circular(14),
+          color: const Color(0x22FFFFFF),
+          borderRadius: BorderRadius.circular(15),
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(15),
             onTap: f,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
               child: Column(
                 children: [
-                  Icon(icon, color: Colors.white, size: 28),
-                  const SizedBox(height: 4),
+                  Icon(icon, color: const Color(0xFFFFD76A), size: 25),
+                  const SizedBox(height: 5),
                   Text(label,
                       textAlign: TextAlign.center,
-                      style:
-                          const TextStyle(color: Colors.white, fontSize: 13)),
+                      maxLines: 2,
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 11.5,
+                          fontWeight: FontWeight.w600)),
                 ],
               ),
             ),
@@ -5512,6 +5537,56 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 14),
                       Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 15, vertical: 13),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF68418B), Color(0xFF392052)],
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                            ),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.auto_awesome,
+                                  color: Color(0xFFFFD76A), size: 29),
+                              const SizedBox(width: 10),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('آج کی اشاعت شروع کریں',
+                                        style: TextStyle(color: Colors.white,
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold)),
+                                    Text('نیا شمارہ بنائیں یا محفوظ کام جاری رکھیں',
+                                        style: TextStyle(color: Colors.white70,
+                                            fontSize: 11.5)),
+                                  ],
+                                ),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFFFFD76A),
+                                  foregroundColor: const Color(0xFF342044),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                ),
+                                onPressed: () =>
+                                    _go(() => const ProjectsScreen(autoNew: true)),
+                                child: const Text('شروع کریں',
+                                    style: TextStyle(fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 13),
                         child: Column(
                           children: [
@@ -5603,6 +5678,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             }),
                             _quick(Icons.crop_portrait, 'صفحہ سیٹ اپ',
                                 () => _go(() => const ProjectsScreen(autoNew: true))),
+                            _quick(Icons.search, 'پروجیکٹ تلاش',
+                                () => _go(() => const ProjectsScreen())),
                           ],
                         ),
                       ),
@@ -5697,6 +5774,7 @@ class ProjectsScreen extends StatefulWidget {
 class _ProjectsScreenState extends State<ProjectsScreen> {
   List<Map<String, dynamic>> items = [];
   bool loading = true;
+  String query = '';
 
   @override
   void initState() {
@@ -5873,8 +5951,21 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visible = items.where((it) {
+      final title = (it['title'] ?? 'اخبار').toString().toLowerCase();
+      return title.contains(query.trim().toLowerCase());
+    }).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('میرے اخبارات')),
+      appBar: AppBar(
+        title: const Text('میرے اخبارات'),
+        actions: [
+          IconButton(
+            tooltip: 'تلاش صاف کریں',
+            icon: const Icon(Icons.filter_alt_off),
+            onPressed: query.isEmpty ? null : () => setState(() => query = ''),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _new,
         icon: const Icon(Icons.add),
@@ -5882,51 +5973,83 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : items.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'ابھی کوئی اخبار محفوظ نہیں۔\nنیچے "نیا اخبار" دبائیں۔',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 18),
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: TextField(
+                    textDirection: TextDirection.rtl,
+                    onChanged: (v) => setState(() => query = v),
+                    decoration: InputDecoration(
+                      hintText: 'اخبار یا پروجیکٹ کا نام تلاش کریں',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: query.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.close),
+                              onPressed: () => setState(() => query = ''),
+                            ),
                     ),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
-                  itemCount: items.length,
-                  itemBuilder: (ctx, i) {
-                    final it = items[i];
-                    final id = it['id'] as String;
-                    final title = (it['title'] ?? 'اخبار') as String;
-                    return Card(
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: kGreen,
-                          child: Icon(Icons.newspaper, color: Colors.white),
-                        ),
-                        title: Text(title),
-                        subtitle: Text(
-                          '${it['pages'] ?? 1} صفحے  •  ${it['news'] ?? 0} خبریں  •  ${_when((it['updated'] ?? 0) as int)}',
-                        ),
-                        onTap: () => _openId(id),
-                        trailing: PopupMenuButton<int>(
-                          onSelected: (v) {
-                            if (v == 0) _openId(id);
-                            if (v == 1) _dup(id);
-                            if (v == 2) _del(id, title);
-                          },
-                          itemBuilder: (c) => const [
-                            PopupMenuItem(value: 0, child: Text('کھولیں')),
-                            PopupMenuItem(value: 1, child: Text('نقل بنائیں')),
-                            PopupMenuItem(value: 2, child: Text('حذف کریں')),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
                 ),
+                Expanded(
+                  child: items.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text(
+                              'ابھی کوئی اخبار محفوظ نہیں۔\nنیچے "نیا اخبار" دبائیں۔',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 18),
+                            ),
+                          ),
+                        )
+                      : visible.isEmpty
+                          ? const Center(
+                              child: Text('اس نام کا کوئی پروجیکٹ نہیں ملا۔',
+                                  style: TextStyle(fontSize: 16)),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
+                              itemCount: visible.length,
+                              itemBuilder: (ctx, i) {
+                                final it = visible[i];
+                                final id = it['id'] as String;
+                                final title = (it['title'] ?? 'اخبار') as String;
+                                return Card(
+                                  child: ListTile(
+                                    leading: const CircleAvatar(
+                                      backgroundColor: kGreen,
+                                      child: Icon(Icons.newspaper,
+                                          color: Colors.white),
+                                    ),
+                                    title: Text(title),
+                                    subtitle: Text(
+                                      '${it['pages'] ?? 1} صفحے  •  ${it['news'] ?? 0} خبریں  •  ${_when((it['updated'] ?? 0) as int)}',
+                                    ),
+                                    onTap: () => _openId(id),
+                                    trailing: PopupMenuButton<int>(
+                                      onSelected: (v) {
+                                        if (v == 0) _openId(id);
+                                        if (v == 1) _dup(id);
+                                        if (v == 2) _del(id, title);
+                                      },
+                                      itemBuilder: (c) => const [
+                                        PopupMenuItem(value: 0,
+                                            child: Text('کھولیں')),
+                                        PopupMenuItem(value: 1,
+                                            child: Text('نقل بنائیں')),
+                                        PopupMenuItem(value: 2,
+                                            child: Text('حذف کریں')),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                ),
+              ],
+            ),
     );
   }
 }
