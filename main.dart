@@ -7375,8 +7375,30 @@ class _NewspaperScreenState extends State<NewspaperScreen>
                 ListTile(
                   leading: const Icon(Icons.newspaper, color: kGreen),
                   title: Text(kTemplateNames[i]),
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(ctx);
+                    if (!newPage) {
+                      final replace = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('صفحہ تبدیل کریں؟'),
+                          content: const Text(
+                            'اس صفحے کا موجودہ متن، خبریں، تصاویر اور اشتہارات نئے نمونے سے بدل جائیں گے۔ اگر مواد محفوظ رکھنا ہے تو پہلے صفحے کی نقل بنا لیں۔ کیا آپ واقعی صفحہ تبدیل کرنا چاہتے ہیں؟',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialogContext, false),
+                              child: const Text('واپس جائیں'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(dialogContext, true),
+                              child: const Text('صفحہ تبدیل کریں'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (replace != true || !mounted) return;
+                    }
                     final np = makePage(i, paper.m.color);
                     if (newPage) {
                       paper.pages.insert(cur + 1, np);
