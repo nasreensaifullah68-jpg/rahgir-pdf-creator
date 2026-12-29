@@ -5949,12 +5949,33 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     return '${d.day}-${d.month}-${d.year}  ${d.hour}:${d.minute.toString().padLeft(2, '0')}';
   }
 
+  Widget _projectStat(String label, int value, IconData icon) {
+    return Expanded(
+      child: Column(
+        children: [
+          Icon(icon, color: kGreen, size: 20),
+          const SizedBox(height: 3),
+          Text('$value',
+              style: const TextStyle(
+                  color: kDarkGreen, fontSize: 18,
+                  fontWeight: FontWeight.bold)),
+          Text(label,
+              style: const TextStyle(color: Colors.black54, fontSize: 11)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = items.where((it) {
       final title = (it['title'] ?? 'اخبار').toString().toLowerCase();
       return title.contains(query.trim().toLowerCase());
     }).toList();
+    final totalPages = items.fold<int>(0, (sum, it) =>
+        sum + (it['pages'] is num ? (it['pages'] as num).toInt() : 1));
+    final totalNews = items.fold<int>(0, (sum, it) =>
+        sum + (it['news'] is num ? (it['news'] as num).toInt() : 0));
     return Scaffold(
       appBar: AppBar(
         title: const Text('میرے اخبارات'),
@@ -5992,6 +6013,26 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                     ),
                   ),
                 ),
+                if (items.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF3E9),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFD4E5D2)),
+                      ),
+                      child: Row(
+                        children: [
+                          _projectStat('اخبارات', items.length, Icons.newspaper),
+                          _projectStat('صفحات', totalPages, Icons.description),
+                          _projectStat('خبریں', totalNews, Icons.article_outlined),
+                        ],
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: items.isEmpty
                       ? const Center(
