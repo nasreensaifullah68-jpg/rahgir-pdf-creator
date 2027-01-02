@@ -536,18 +536,18 @@ Future<Uint8List?> cropPhotoBytes(BuildContext context, Uint8List bytes) async {
               child: Container(decoration: BoxDecoration(color: Colors.amber.withOpacity(0.12), border: Border.all(color: Colors.amber, width: 3))),
             )),
           ])),
-        sliderRow('کراپ چوڑائی', width, 0.15, 1, (v) => setS(() { width = v; left = left.clamp(0.0, 1-width); })),
-        sliderRow('کراپ اونچائی', height, 0.15, 1, (v) => setS(() { height = v; top = top.clamp(0.0, 1-height); })),
+        sliderRow('کراپ چوڑائی', width, 0.15, 1, (v) => setS(() { width = v; left = left.clamp(0.0, 1-width).toDouble(); })),
+        sliderRow('کراپ اونچائی', height, 0.15, 1, (v) => setS(() { height = v; top = top.clamp(0.0, 1-height).toDouble(); })),
         sliderRow('بائیں کنارے سے', left, 0, math.max(0.001, 1-width), (v) => setS(() => left = v)),
         sliderRow('اوپر سے', top, 0, math.max(0.001, 1-height), (v) => setS(() => top = v)),
       ]))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('منسوخ')),
         FilledButton.icon(onPressed: () {
-          final x = (left * decoded.width).round().clamp(0, decoded.width-1);
-          final y = (top * decoded.height).round().clamp(0, decoded.height-1);
-          final w = (width * decoded.width).round().clamp(1, decoded.width-x);
-          final h = (height * decoded.height).round().clamp(1, decoded.height-y);
+          final x = (left * decoded.width).round().clamp(0, decoded.width-1).toInt();
+          final y = (top * decoded.height).round().clamp(0, decoded.height-1).toInt();
+          final w = (width * decoded.width).round().clamp(1, decoded.width-x).toInt();
+          final h = (height * decoded.height).round().clamp(1, decoded.height-y).toInt();
           final out = img.copyCrop(decoded, x: x, y: y, width: w, height: h);
           Navigator.pop(ctx, Uint8List.fromList(img.encodeJpg(out, quality: 92)));
         }, icon: const Icon(Icons.crop), label: const Text('کراپ لاگو کریں')),
@@ -1277,12 +1277,12 @@ class Block {
         borderW: _dbl(j['borderW'], 2.5),
         wscale: _dbl(j['wscale'], 1.0),
         photoFlex: _int(j['photoFlex'], 3),
-        imageZoom: _dbl(j['imageZoom'], 1.0).clamp(1.0, 5.0),
-        imageAlignX: _dbl(j['imageAlignX'], 0.0).clamp(-1.0, 1.0),
-        imageAlignY: _dbl(j['imageAlignY'], 0.0).clamp(-1.0, 1.0),
+        imageZoom: _dbl(j['imageZoom'], 1.0).clamp(1.0, 5.0).toDouble(),
+        imageAlignX: _dbl(j['imageAlignX'], 0.0).clamp(-1.0, 1.0).toDouble(),
+        imageAlignY: _dbl(j['imageAlignY'], 0.0).clamp(-1.0, 1.0).toDouble(),
         imageRotation: _int(j['imageRotation'], 0) % 4,
         imageFlipH: _bool(j['imageFlipH'], false), imageFlipV: _bool(j['imageFlipV'], false),
-        imageFit: _int(j['imageFit'], 0).clamp(0, 2),
+        imageFit: _int(j['imageFit'], 0).clamp(0, 2).toInt(),
         extra: ((j['extra'] as List?) ?? [])
             .whereType<String>()
             .where((e) => e.isNotEmpty)
