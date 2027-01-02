@@ -2496,6 +2496,7 @@ final List<String> kEditionNames = [
   ..._extraEditionNames,
   'VIP لاہور بروڈشیٹ — کلاسیکل اردو روزنامہ (8 صفحات)',
   'گھنا قومی روزنامہ: بہت بڑی جلی سرخی اور بائیں تصویری کالم (8 صفحات)',
+  ..._moreEditionNames,
 ];
 
 const List<String> _palNames = ['نیلا', 'سرخ', 'سبز', 'نارنجی', 'جامنی'];
@@ -2510,6 +2511,19 @@ const List<Color> _palColors = [
 final List<String> _extraEditionNames = [
   for (var j = 0; j < 20; j++)
     'نیا ٹیمپلیٹ ${j + 1}: ${_layNames[j % 4]} اخبار — ${_palNames[j ~/ 4]} (8 صفحات)',
+];
+
+const List<String> _morePalNames = ['فیروزی', 'سنہری', 'مرجانی', 'سرمئی', 'نیلا سبز'];
+const List<Color> _morePalColors = [
+  Color(0xFF006064),
+  Color(0xFF8D6E00),
+  Color(0xFFAD1457),
+  Color(0xFF455A64),
+  Color(0xFF00695C),
+];
+final List<String> _moreEditionNames = [
+  for (var j = 0; j < 20; j++)
+    'خصوصی ٹیمپلیٹ ${j + 1}: ${_layNames[j % 4]} اخبار — ${_morePalNames[j ~/ 4]} (8 صفحات)',
 ];
 
 Block _author(int span, String head, Color c) {
@@ -2793,11 +2807,14 @@ void _applyDense(Paper p, int kind) {
     Color(0xFF1A237E),
   ];
   final front = kind >= 7;
-  final extra = kind >= 11 && kind <= 30;
+  final extra = (kind >= 11 && kind <= 30) || (kind >= 33 && kind <= 52);
   final vip = kind == 31 || kind == 32;
   final k = front ? 0 : kind - 3;
-  final bar = extra ? _palColors[(kind - 11) ~/ 4] : barColors[k];
-  m.color = extra ? _palColors[(kind - 11) ~/ 4] : mastColors[k];
+  final extraColor = kind <= 30
+      ? _palColors[(kind - 11) ~/ 4]
+      : _morePalColors[(kind - 33) ~/ 4];
+  final bar = extra ? extraColor : barColors[k];
+  m.color = extra ? extraColor : mastColors[k];
   m.nameColor = _white;
   m.font = 0;
   m.style = 4;
@@ -2871,7 +2888,10 @@ void _applyDense(Paper p, int kind) {
     Band(flex: 18, blocks: [newAd(8)]),
   ]));
   if (front) {
-    pages[0] = NPage(rows: _frontRows(kind == 32 ? 5 : vip ? 4 : (extra ? (kind - 11) % 4 : kind - 7), bar, r));
+    final layout = kind >= 33
+        ? (kind - 33) % 4
+        : (kind == 32 ? 5 : vip ? 4 : (extra ? (kind - 11) % 4 : kind - 7));
+    pages[0] = NPage(rows: _frontRows(layout, bar, r));
     if (!extra) {
       p.m.color = _white;
       p.m.nameColor = _black;
@@ -6630,109 +6650,126 @@ class TemplatesScreen extends StatefulWidget {
 }
 
 class _TemplatesScreenState extends State<TemplatesScreen> {
-  late final List<Paper> samples;
-
-  @override
-  void initState() {
-    super.initState();
-    samples = [
-      for (var k = 7; k <= 10; k++)
-        () {
-          final p = makePaper('نمونہ', null);
-          applyEdition(p, k);
-          return p;
-        }(),
-    ];
-  }
-
-  Future<void> _use(int i) async {
+  Future<void> _use(int edition) async {
     final c = TextEditingController(text: 'میرا اخبار');
     final title = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(kTemplateTitles[i]),
+        title: Text('${edition + 1}۔ ${kEditionNames[edition]}'),
         content: TextField(
           controller: c,
+          textDirection: TextDirection.rtl,
           decoration: const InputDecoration(labelText: 'اخبار کا نام'),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('منسوخ')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('منسوخ'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, c.text.trim()),
-              child: const Text('یہ نمونہ استعمال کریں')),
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: const Text('یہ ڈیزائن استعمال کریں'),
+          ),
         ],
       ),
     );
+    c.dispose();
     if (title == null) return;
     final mast = await loadMastTemplate();
     final p = makePaper(title.isEmpty ? 'میرا اخبار' : title, mast);
-    applyEdition(p, 7 + i);
+    applyEdition(p, edition);
     await ensureFonts(p);
     fixOverflow(p);
     await saveProject(p);
     if (!mounted) return;
     await Navigator.push(
-        context, MaterialPageRoute(builder: (_) => NewspaperScreen(paper: p)));
+      context,
+      MaterialPageRoute(builder: (_) => NewspaperScreen(paper: p)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ٹیمپلیٹس / تیار اخبار')),
-      body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Text(
-              'کوئی نمونہ چنیں۔ پورا اخبار (8 صفحات) بنا بنایا کھلے گا۔ پھر خبر، سرخی، تصویر، لوگو اور اخبار کا نام اپنی مرضی سے بدلیں یا حذف کریں۔',
+      appBar: AppBar(
+        title: const Text('اخبار کے تمام ڈیزائن'),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: Center(
+              child: Text('${kEditionNames.length} ڈیزائن',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
           ),
-          for (var i = 0; i < samples.length; i++)
-            Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: InkWell(
-                onTap: () => _use(i),
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 120,
-                        height: 190,
-                        child: CustomPaint(painter: _MiniPainter(samples[i])),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: kGreen,
-                              child: Text('${i + 1}',
-                                  style: const TextStyle(color: Colors.white)),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(kTemplateTitles[i],
-                                style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 6),
-                            const Text('8 صفحات، گھنے کالم، تصاویر کی جگہیں، اشتہار'),
-                            const SizedBox(height: 8),
-                            FilledButton.icon(
-                              onPressed: () => _use(i),
-                              icon: const Icon(Icons.check),
-                              label: const Text('استعمال کریں'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+        ],
+      ),
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: Text(
+              'اپنی پسند کا صفحہ دیکھ کر منتخب کریں۔ ہر ڈیزائن میں اخبار کا نام، خبریں، سرخیاں، تصاویر، کالم اور اشتہارات بعد میں تبدیل کیے جا سکتے ہیں۔',
+              textAlign: TextAlign.center,
             ),
+          ),
+          Expanded(
+            child: GridView.builder(
+              padding: const EdgeInsets.all(10),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.67,
+              ),
+              itemCount: kEditionNames.length,
+              itemBuilder: (ctx, i) {
+                final p = thumbPaper(i);
+                return Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _use(i),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.all(7),
+                            child: SizedBox.expand(
+                              child: CustomPaint(painter: _MiniPainter(p)),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(7, 0, 7, 7),
+                          child: Column(
+                            children: [
+                              Text(
+                                '${i + 1}۔ ${kEditionNames[i]}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              SizedBox(
+                                width: double.infinity,
+                                child: FilledButton(
+                                  onPressed: () => _use(i),
+                                  child: const Text('استعمال کریں'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
@@ -10182,7 +10219,11 @@ String shortEditionName(int k) {
     return '${_layNames[(k - 11) % 4]} — ${_palNames[(k - 11) ~/ 4]}';
   }
   if (k == 31) return 'VIP لاہور بروڈشیٹ';
-  return 'گھنا قومی روزنامہ';
+  if (k == 32) return 'گھنا قومی روزنامہ';
+  if (k >= 33 && k <= 52) {
+    return '${_layNames[(k - 33) % 4]} — ${_morePalNames[(k - 33) ~/ 4]}';
+  }
+  return 'اخباری ڈیزائن';
 }
 
 final Map<int, Paper> _thumbCache = {};
