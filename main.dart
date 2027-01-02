@@ -519,6 +519,43 @@ Future<Uint8List?> pickImage({double maxW = 1600}) async {
   return f?.readAsBytes();
 }
 
+
+Future<Uint8List?> cropPhotoBytes(BuildContext context, Uint8List bytes) async {
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) { toast(context, 'تصویر نہیں کھل سکی'); return null; }
+  var left = 0.0, top = 0.0, width = 1.0, height = 1.0;
+  return showDialog<Uint8List>(context: context, builder: (ctx) => StatefulBuilder(
+    builder: (ctx, setS) => AlertDialog(
+      title: const Text('تصویر کراپ کریں'),
+      content: SizedBox(width: 340, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        AspectRatio(aspectRatio: decoded.width / decoded.height,
+          child: Stack(fit: StackFit.expand, children: [
+            Image.memory(bytes, fit: BoxFit.contain),
+            Align(alignment: Alignment.topLeft, child: FractionallySizedBox(
+              widthFactor: width, heightFactor: height, alignment: Alignment.topLeft,
+              child: Container(decoration: BoxDecoration(color: Colors.amber.withOpacity(0.12), border: Border.all(color: Colors.amber, width: 3))),
+            )),
+          ])),
+        sliderRow('کراپ چوڑائی', width, 0.15, 1, (v) => setS(() { width = v; left = left.clamp(0.0, 1-width); })),
+        sliderRow('کراپ اونچائی', height, 0.15, 1, (v) => setS(() { height = v; top = top.clamp(0.0, 1-height); })),
+        sliderRow('بائیں کنارے سے', left, 0, math.max(0.001, 1-width), (v) => setS(() => left = v)),
+        sliderRow('اوپر سے', top, 0, math.max(0.001, 1-height), (v) => setS(() => top = v)),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('منسوخ')),
+        FilledButton.icon(onPressed: () {
+          final x = (left * decoded.width).round().clamp(0, decoded.width-1);
+          final y = (top * decoded.height).round().clamp(0, decoded.height-1);
+          final w = (width * decoded.width).round().clamp(1, decoded.width-x);
+          final h = (height * decoded.height).round().clamp(1, decoded.height-y);
+          final out = img.copyCrop(decoded, x: x, y: y, width: w, height: h);
+          Navigator.pop(ctx, Uint8List.fromList(img.encodeJpg(out, quality: 92)));
+        }, icon: const Icon(Icons.crop), label: const Text('کراپ لاگو کریں')),
+      ],
+    ),
+  ));
+}
+
 void toast(BuildContext context, String msg) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -1091,6 +1128,13 @@ class Block {
     this.borderW = 2.5,
     this.wscale = 1.0,
     this.photoFlex = 3,
+    this.imageZoom = 1.0,
+    this.imageAlignX = 0.0,
+    this.imageAlignY = 0.0,
+    this.imageRotation = 0,
+    this.imageFlipH = false,
+    this.imageFlipV = false,
+    this.imageFit = 0,
     List<Uint8List>? extra,
   }) : extra = extra ?? [];
 
@@ -1106,6 +1150,9 @@ class Block {
   double borderW, wscale;
   Uint8List? image, authorImage;
   int photoFlex;
+  double imageZoom, imageAlignX, imageAlignY;
+  int imageRotation, imageFit;
+  bool imageFlipH, imageFlipV;
   List<Uint8List> extra;
 
   int? get hf => headFont >= 0 ? headFont : null;
@@ -1148,6 +1195,9 @@ class Block {
         borderW: borderW,
         wscale: wscale,
         photoFlex: photoFlex,
+        imageZoom: imageZoom, imageAlignX: imageAlignX, imageAlignY: imageAlignY,
+        imageRotation: imageRotation, imageFlipH: imageFlipH, imageFlipV: imageFlipV,
+        imageFit: imageFit,
         extra: List<Uint8List>.of(extra),
       );
 
@@ -1185,6 +1235,9 @@ class Block {
         'borderW': borderW,
         'wscale': wscale,
         'photoFlex': photoFlex,
+        'imageZoom': imageZoom, 'imageAlignX': imageAlignX, 'imageAlignY': imageAlignY,
+        'imageRotation': imageRotation, 'imageFlipH': imageFlipH, 'imageFlipV': imageFlipV,
+        'imageFit': imageFit,
         'extra': extra.map((e) => base64Encode(e)).toList(),
         'image': _b64(image),
         'authorImage': _b64(authorImage),
@@ -1224,6 +1277,12 @@ class Block {
         borderW: _dbl(j['borderW'], 2.5),
         wscale: _dbl(j['wscale'], 1.0),
         photoFlex: _int(j['photoFlex'], 3),
+        imageZoom: _dbl(j['imageZoom'], 1.0).clamp(1.0, 5.0),
+        imageAlignX: _dbl(j['imageAlignX'], 0.0).clamp(-1.0, 1.0),
+        imageAlignY: _dbl(j['imageAlignY'], 0.0).clamp(-1.0, 1.0),
+        imageRotation: _int(j['imageRotation'], 0) % 4,
+        imageFlipH: _bool(j['imageFlipH'], false), imageFlipV: _bool(j['imageFlipV'], false),
+        imageFit: _int(j['imageFit'], 0).clamp(0, 2),
         extra: ((j['extra'] as List?) ?? [])
             .whereType<String>()
             .where((e) => e.isNotEmpty)
@@ -4238,10 +4297,17 @@ class PaperView extends StatelessWidget {
     if (b.image != null) {
       im = Image.memory(
         b.image!,
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        cacheWidth: 1200,
+        fit: b.imageFit == 1 ? BoxFit.contain : (b.imageFit == 2 ? BoxFit.fill : BoxFit.cover),
+        alignment: Alignment(b.imageAlignX, b.imageAlignY),
+        width: double.infinity, height: double.infinity, cacheWidth: 1200,
+      );
+      im = Transform.scale(
+        scale: b.imageZoom.clamp(1.0, 5.0),
+        child: Transform(alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..rotateZ(b.imageRotation * math.pi / 2)
+            ..scale(b.imageFlipH ? -1.0 : 1.0, b.imageFlipV ? -1.0 : 1.0),
+          child: im),
       );
     } else if (export) {
       im = const SizedBox.shrink();
@@ -5152,31 +5218,39 @@ class _BlockEditorState extends State<BlockEditor> {
                 ),
             ],
           ),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final bytes = await pickImage();
-                    if (bytes != null) {
-                      b.image = bytes;
-                      touch();
-                    }
-                  },
-                  icon: const Icon(Icons.image),
-                  label: Text(b.image == null ? 'تصویر چنیں' : 'تصویر بدلیں'),
-                ),
-              ),
-              if (b.image != null)
-                IconButton(
-                  onPressed: () {
-                    b.image = null;
-                    touch();
-                  },
-                  icon: const Icon(Icons.delete_outline),
-                ),
-            ],
-          ),
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(
+              onPressed: () async {
+                final bytes = await pickImage();
+                if (bytes != null) { b.image = bytes; b.imageZoom = 1; b.imageAlignX = 0; b.imageAlignY = 0; b.imageRotation = 0; b.imageFlipH = false; b.imageFlipV = false; touch(); }
+              },
+              icon: const Icon(Icons.image),
+              label: Text(b.image == null ? 'تصویر چنیں' : 'تصویر بدلیں'),
+            )),
+            if (b.image != null) IconButton(tooltip: 'تصویر ہٹائیں', onPressed: () { b.image = null; touch(); }, icon: const Icon(Icons.delete_outline)),
+          ]),
+          if (b.image != null) ...[
+            const Divider(),
+            const Text('تصویر کی زوم اور پوزیشن', style: TextStyle(fontWeight: FontWeight.bold)),
+            sliderRow('زوم اِن / آؤٹ', b.imageZoom, 1, 5, (v) { b.imageZoom = v; touch(); }),
+            sliderRow('دائیں / بائیں فوکس', b.imageAlignX, -1, 1, (v) { b.imageAlignX = v; touch(); }),
+            sliderRow('اوپر / نیچے فوکس', b.imageAlignY, -1, 1, (v) { b.imageAlignY = v; touch(); }),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              OutlinedButton.icon(onPressed: () { b.imageRotation = (b.imageRotation + 1) % 4; touch(); }, icon: const Icon(Icons.rotate_right), label: const Text('90° گھمائیں')),
+              OutlinedButton.icon(onPressed: () { b.imageFlipH = !b.imageFlipH; touch(); }, icon: const Icon(Icons.flip), label: const Text('دائیں بائیں پلٹیں')),
+              OutlinedButton.icon(onPressed: () { b.imageFlipV = !b.imageFlipV; touch(); }, icon: const Icon(Icons.flip_camera_android), label: const Text('اوپر نیچے پلٹیں')),
+              OutlinedButton.icon(onPressed: () { b.imageZoom = 1; b.imageAlignX = 0; b.imageAlignY = 0; b.imageRotation = 0; b.imageFlipH = false; b.imageFlipV = false; b.imageFit = 0; touch(); }, icon: const Icon(Icons.restart_alt), label: const Text('اصل حالت')),
+            ]),
+            const SizedBox(height: 6),
+            chipsRow('تصویر فریم میں دکھائیں', ['کراپ بھر کر', 'مکمل تصویر', 'پورا خانہ'], b.imageFit, (i) { b.imageFit = i; touch(); }),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final cropped = await cropPhotoBytes(context, b.image!);
+                if (cropped != null) { b.image = cropped; b.imageZoom = 1; b.imageAlignX = 0; b.imageAlignY = 0; touch(); }
+              },
+              icon: const Icon(Icons.crop), label: const Text('منتخب حصہ کراپ کریں'),
+            ),
+          ],
         ],
       ],
       <Widget>[
