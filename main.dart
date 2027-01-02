@@ -2810,9 +2810,9 @@ void _applyDense(Paper p, int kind) {
   final extra = (kind >= 11 && kind <= 30) || (kind >= 33 && kind <= 52);
   final vip = kind == 31 || kind == 32;
   final k = front ? 0 : kind - 3;
-  final extraColor = kind <= 30
-      ? _palColors[(kind - 11) ~/ 4]
-      : _morePalColors[(kind - 33) ~/ 4];
+  final extraColor = kind >= 33
+      ? _morePalColors[(kind - 33) ~/ 4]
+      : _palColors[((kind - 11) ~/ 4).clamp(0, _palColors.length - 1)];
   final bar = extra ? extraColor : barColors[k];
   m.color = extra ? extraColor : mastColors[k];
   m.nameColor = _white;
