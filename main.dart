@@ -6910,6 +6910,16 @@ class _NewspaperScreenState extends State<NewspaperScreen>
     if (state != AppLifecycleState.resumed && !exporting) _save();
   }
 
+  // فون کو portrait/landscape گھمانے پر صفحے کو نئی اسکرین کے مطابق فٹ کریں۔
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    fitted = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && viewW > 0 && viewH > 0) _fitWidth();
+    });
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -8406,7 +8416,10 @@ class _NewspaperScreenState extends State<NewspaperScreen>
                         transformationController: tc,
                         constrained: false,
                         minScale: 0.1,
-                        maxScale: 5,
+                        maxScale: 4,
+                        // افقی اسکرول/ٹریک پیڈ حرکت کو غیر ارادی زوم نہ بننے دیں۔
+                        scaleFactor: 400,
+                        trackpadScrollCausesScale: false,
                         boundaryMargin: const EdgeInsets.all(400),
                         onInteractionEnd: (_) => _settle(),
                         child: RepaintBoundary(
